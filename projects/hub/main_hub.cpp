@@ -7,9 +7,7 @@
 #include <Logger.h>
 Logger logger;
 
-// // #define BANOVO_BRDO
-// #define VRANIC
-#include "Enums.h"
+#include "Enums.h" // Define location here (BANOVO_BRDO, VRANIC)
 
 #if defined(BANOVO_BRDO)
 #include <CredWiFi_Vujovic.h>
@@ -67,22 +65,6 @@ void wifiConfig(bool isStaticIP)
   if (isStaticIP)
   {
     // WiFi.channel(1); // set channel to 1, so ESP-NOW and WiFi AP are on the same channel
-
-    // #if defined(BANOVO_BRDO)
-    //     IPAddress local_ip(192, 168, 0, lastIpNumber);
-    //     IPAddress gateway(192, 168, 0, 254);
-    // #elif defined(VRANIC)
-    //     IPAddress local_ip(192, 168, 1, lastIpNumber);
-    //     IPAddress gateway(192, 168, 1, 254);
-    // #endif
-    //     IPAddress subnet(255, 255, 255, 0);
-
-    //     // IPAddress dns1(8, 8, 8, 8);
-    //     // IPAddress dns2(8, 8, 4, 4);
-    //     //* Change these to use your gateway directly for DNS resolution
-    //     IPAddress dns1 = gateway;
-    //     IPAddress dns2(8, 8, 8, 8); // Keep Google as a backup secondary
-
 #if defined(BANOVO_BRDO)
     IPAddress local_ip(192, 168, 0, lastIpNumber);
     IPAddress gateway(192, 168, 0, 1); // Changed from 254 to 1
@@ -103,87 +85,8 @@ void wifiConfig(bool isStaticIP)
   // WiFi.channel(1); // set channel to 1, so ESP-NOW and WiFi AP are on the same channel
 }
 
-// #include <WiFiClientSecure.h>
-// #include <PubSubClient.h> // lib_deps = knolleary/PubSubClient @ ^2.8
-// #include "azure-secrets.h"
-#include "ActionNodes.h"
-ActionNodes actionNodes(logger); // Create an instance of ActionNodes and pass the logger reference
-
-// // Azure Configuration Details
-// const char *mqtt_server = SECRET_MQTT_SERVER;
-// const int mqtt_port = 8883;
-// const char *client_id = SECRET_DEVICE_ID; // Must match Azure Device ID exactly
-
-// // Username format MUST be exactly this:
-// const char *mqtt_username = SECRET_MQTT_USER;
-
-// // Paste your entire 1-year SAS token here:
-// const char *mqtt_password = SECRET_SAS_TOKEN;
-
-// // The Azure topic for Cloud-to-Device messages
-// const char *c2d_topic = "devices/TestSensorHub/messages/devicebound/#";
-
-// WiFiClientSecure azureSecureClient;
-// PubSubClient azureMqttClient(azureSecureClient);
-
-// // Remote Node Wake Queue Variables
-// bool hasPendingCommand = false;
-// uint8_t pendingCommandPayload = 0;
-
-// // 1. Handle incoming commands sent from the Azure Cloud
-// void azureCallback(char *topic, byte *payload, unsigned int length)
-// {
-//   String s = "azureCallback";
-
-//   Serial.print("Cloud message arrived on topic: ");
-//   Serial.println(topic);
-
-//   if (length > 0)
-//   {
-//     // Capture the command byte (e.g. '1', '2', etc.)
-//     pendingCommandPayload = payload[0];
-//     hasPendingCommand = true;
-//     Serial.printf("Command buffered for battery node: %c\n", pendingCommandPayload);
-//     s += String(" - Command buffered for battery node: ") + (char)pendingCommandPayload;
-//     logger.add("Azure", "HUB", s.c_str());
-//   }
-// }
-
-// // 2. Manage connecting/reconnecting to Azure
-// void connectToAzure()
-// {
-//   if (azureMqttClient.connected())
-//     return;
-
-//   Serial.print("Attempting Azure IoT Hub connection... ");
-
-//   // Azure requires the ClientID, Username, and SAS Token Password
-//   if (azureMqttClient.connect(client_id, mqtt_username, mqtt_password))
-//   {
-//     Serial.println("Connected to Azure!");
-//     azureMqttClient.subscribe(c2d_topic);
-//   }
-//   else
-//     Serial.printf("Failed connection, rc=%d. Try again in next loop.\n", azureMqttClient.state());
-// }
-
-// // The Azure telemetry topic format
-// const char *d2c_topic = "devices/TestSensorHub/messages/events/";
-
-// void sendAzureAlert(String alertMessage)
-// {
-//   if (!azureMqttClient.connected())
-//     connectToAzure();
-
-//   // Create a simple JSON payload
-//   String payload = "{\"device\":\"TestSensorHub\",\"alert\":\"" + alertMessage + "\"}";
-
-//   // Publish to Azure
-//   if (azureMqttClient.publish(d2c_topic, payload.c_str()))
-//     Serial.println("Alert successfully published to Azure!");
-//   else
-//     logger.add("Azure", "HUB", "Failed to publish alert to Azure");
-// }
+// #include "ActionNodes.h"
+// ActionNodes actionNodes(logger); // Create an instance of ActionNodes and pass the logger reference
 
 void startWebServer()
 {
@@ -349,7 +252,8 @@ void setup()
   // azureSecureClient.setInsecure(); // Don't validate the TLS certificate chain (saves memory and avoids certificate expiration crashes)
   // azureMqttClient.setServer(mqtt_server, mqtt_port);
   // azureMqttClient.setCallback(azureCallback);
-  actionNodes.init();
+
+  // actionNodes.init();
 }
 
 String message;
@@ -439,7 +343,21 @@ void loop()
   // else
   //   azureMqttClient.loop();
 
-  actionNodes.loop();
+  // actionNodes.loop();
+  // if (actionNodes.isNewMsgAvailableForHub())
+  // {
+  //   // Serial.println("main hub: actionNodes.isNewMsgAvailableForHub()");
+  //   auto msg = actionNodes.getMessageForNode(nullptr); // NULL means get message for the hub itself
+  //   if (msg != nullptr)
+  //   {
+  //     Serial.printf("[HUB] New message for hub: %s\n", msg->commandText);
+  //     // logger.add("Azure", "HUB", (String("New action message for hub: ") + (msg->commandText)).c_str());
+  //     // if (msg->newSleepInterval >= 0)
+  //     //   hubBeepOnMin = msg->newSleepInterval;
+  //     delete msg; // Free the memory allocated for the message
+  //   }
+  //   actionNodes.clearNewMsgAvailableForHub();
+  // }
 
   delay(10);
 }

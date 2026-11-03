@@ -26,16 +26,15 @@ ESP32 device wakes on a pin event (e.g. wires are submerged, PIR signals HIGH...
 ![ESP32, Li-Ion 18650 battery, water detection wires](projects/_clients/esp32-wake-on-pin/docs/esp32-wake-on-pin_device.jpg)
 
 ## TODO
-- [x] Adjust WinBackupApp so it can run @Vranic and @BanovoBrdo
 - [ ] (OPT) Add string comment/info data field to the AirData structure. Test parsing air data w/ and w/o that additional field.
 - [ ] Hub:
   - [ ] (OPT) PIR on Hub: add PIR sensor directly to the Hub so that another esp32-wake-on-pin client isn't necessary for movement detection. Hub will also log and send a message to the user (WhatsApp).
   - [ ] Make 2nd version of Hub project - Hub /wo internet for places without internet access or with unknown net credentials. Communication with clients is done via ESP-NOW or radio (HC-12, LoRa, http...). Maybe it could have its own wireless network for web app access?
   - [ ] Web App:
       - [ ] Improve interface (chart.js disappears, shrinks)
-  - [ ] Messages to the hub: ESP32CAM - take a picture, indoor vehicle - start, move...
-    - [ ] (WIP) Make ESP32-C3 client that sleeps and gets a message from the hub
-    - [x] Put Azure code in a class (ActionNodes)
+  - [ ] (WIP) MQTT messages to the hub. E.g. ESP32CAM: take a picture; indoor vehicle: start, move; hub: turn something on/off, post log data...
+    - [ ] Make ESP32-C3 client that sleeps and periodically checks if the hub has a message for it.
+    - [ ] MQTT messages to the Hub (not for clients/nodes). E.g. turn on/off buzzer, PIR notifications, send log data...
     - [ ] ESP32-C3 turn up ESP32CAM and forward message from the hub
 - [ ] Clients:
   - [ ] ClientLogger
@@ -47,8 +46,7 @@ ESP32 device wakes on a pin event (e.g. wires are submerged, PIR signals HIGH...
   - [ ] SCD30:
       - [ ] Button click: print log on Serial and send data (prev data or wait for new?) to the hub
   - [ ] Add more sensor nodes
-    - [ ] (WIP) SCD41 (CO2 sensor) (try to use this sensor in the same way as SCD30)
-        - [x] Add sending ESP-NOW message to the hub
+    - [ ] SCD41 (CO2 sensor) (try to use this sensor in the same way as SCD30)
         - [ ] (WIP) Test SCD41 sensor values - compare them to SCD30 data
         - [ ] Clean up SCD41 client project folder: remove unused sketches
     - [ ] Microphone (noise levels)

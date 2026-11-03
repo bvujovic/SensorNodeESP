@@ -18,7 +18,7 @@ int lenCmdTime; // length of (string) "time" command
 void printMAC(const uint8_t *mac);
 void addPeers();
 
-void setPeer(peer_info *pi, uint8_t *mac, SensorType type, Device device)
+void setPeer(peer_info *pi, const uint8_t *mac, SensorType type, Device device)
 {
   // Serial.println("Setting peer: ");
   // printMAC(mac);
@@ -34,10 +34,11 @@ void setPeers()
   cntPeers = 0;
 #if defined(BANOVO_BRDO)
   // setPeer(peers + (cntPeers++), macEsp8266WemosExtAnt, SensorType::SCD, Device::WemosExtAnt);
-  setPeer(peers + (cntPeers++), macEsp8266Wemos1, SensorType::EnsDht, Device::Wemos1);
   // setPeer(peers + (cntPeers++), macEsp32Dev, SensorType::UndefinedSensorType, Device::ESP32DevKit);          // test ESP32
+
+  setPeer(peers + (cntPeers++), macEsp8266Wemos1, SensorType::EnsDht, Device::Wemos1);
   setPeer(peers + (cntPeers++), macEsp8266NodeMCU, SensorType::UndefinedSensorType, Device::ESP8266NodeMCU); // test ESP8266
-  setPeer(peers + (cntPeers++), macEsp32BattConnUsbC1, SensorType::SimpleEvent, Device::ESP32BattConn);      // test SimpleEvent with ESP-NOW instead of STX882 or HC-12
+  setPeer(peers + (cntPeers++), macEsp32BattConnUsbC1, SensorType::SimpleEvent, Device::ESP32BattConn);      // Kitchen Sink
   setPeer(peers + (cntPeers++), macEsp8266Wemos2, SensorType::SCD30, Device::Wemos1);
 #elif defined(VRANIC)
   // setPeer(peers + (cntPeers++), macEsp32C3SuperMiniBlue, SensorType::SimpleEvent, Device::ESP32C3SuperMiniBlue);
@@ -45,7 +46,7 @@ void setPeers()
   setPeer(peers + (cntPeers++), macEsp32C3ant1, SensorType::TempHumSensor, Device::ESP32C3ant1);
 #endif
   setPeer(peers + (cntPeers++), macEsp32C3Zero, SensorType::SCD41, Device::ESP32C3Zero);
-  //* update of this list (setPeer calls) may require update of: mac addresses, enum Device and ToString class
+  //* update of this list (setPeer calls) may require update of: peers' length, mac addresses, enum Device and ToString class
   addPeers();
 }
 
@@ -97,8 +98,8 @@ void printMAC(const uint8_t *mac)
 
 void OnDataSent(const uint8_t *mac_addr, esp_now_send_status_t status)
 {
-  Serial.print("Last Packet Send Status: ");
-  Serial.println(status == ESP_NOW_SEND_SUCCESS ? "Delivery Success" : "Delivery Fail");
+  // Serial.print("Last Packet Send Status: ");
+  // Serial.println(status == ESP_NOW_SEND_SUCCESS ? "Delivery Success" : "Delivery Fail");
 }
 
 // discard batch messages (less than 1sec from the last one) from the same MAC address
