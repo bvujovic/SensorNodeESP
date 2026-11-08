@@ -21,6 +21,7 @@ Notification notifications[] = {
     {MovementDetected, "Movement detected", 1, 1},
     {CO2_800, "CO2 >= 1000", 0, 0},
 #endif
+    {HubMovementDetected, "HUB: Movement detected", 0, 0},
 };
 
 /// @brief Gets the notification, given its id (EnumNotification).
@@ -29,5 +30,5 @@ Notification *GetNotif(EnumNotification e)
   for (auto &&n : notifications)
     if (n.id == e)
       return &n;
-  return NULL;
+  return nullptr;
 }

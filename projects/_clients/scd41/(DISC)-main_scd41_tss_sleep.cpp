@@ -1,5 +1,7 @@
 //*
-//* This version uses TimeSlotSend class to get time synchronization from the hub and to manage deep sleep intervals.
+//* This version uses TimeSlotSend class to get time synchronization from the hub and to manage 
+//* deep sleep intervals.
+//* Results weren't very accurate!
 
 #include "Enums.h"
 #include <SensirionI2CScd4x.h> // sensirion/Sensirion I2C SCD4x@^1.1.0

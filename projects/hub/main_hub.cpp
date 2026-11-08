@@ -1,13 +1,27 @@
 //* ESP32 hub/web server: collects data via ESP-NOW from sensors,
-//* stores it on LittleFS and displays it on 192.168.0.80 in a web browser.
+//* stores it on LittleFS and displays it on 192.168.(0/8).80 in a web browser.
 //* User can be notified with WhatsApp messages and/or buzzer.
 //* Current consumption: ~150mA
+
+#include <Arduino.h>
+#include "Enums.h" // Define location here (BANOVO_BRDO, VRANIC)
+constexpr ulong SECOND = 1000UL;        // 1 second in milliseconds
+constexpr ulong MINUTE = 60UL * SECOND; // 1 minute in milliseconds
+
+#if defined(BANOVO_BRDO)
+const byte pinBuzzer = 18;
+#elif defined(VRANIC)
+const byte pinBuzzer = 14;
+#endif
+
+// PIR sensor on the hub: intruder detection without adding another node
+const byte pinPIR = 23; // 16 works well
+constexpr ulong PIR_COOLDOWN = 5 * MINUTE; // 5 minutes cooldown (no notifications) after PIR sensor is triggered
+ulong msLastPirHigh = 0;
 
 #include <WiFi.h>
 #include <Logger.h>
 Logger logger;
-
-#include "Enums.h" // Define location here (BANOVO_BRDO, VRANIC)
 
 #if defined(BANOVO_BRDO)
 #include <CredWiFi_Vujovic.h>
@@ -19,13 +33,8 @@ Logger logger;
 AsyncWebServer server(80);
 
 #include "MyBlinky.h"
-#if defined(BANOVO_BRDO)
-MyBlinky buzzer(18);
-#elif defined(VRANIC)
-MyBlinky buzzer(14);
-#endif
+MyBlinky buzzer(pinBuzzer);
 
-#define SECOND (1000UL)
 #define MY_NTP_SERVER "rs.pool.ntp.org"
 // https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv
 // Europe/Belgrade -> CET-1CEST,M3.5.0,M10.5.0/3
@@ -85,8 +94,11 @@ void wifiConfig(bool isStaticIP)
   // WiFi.channel(1); // set channel to 1, so ESP-NOW and WiFi AP are on the same channel
 }
 
-// #include "ActionNodes.h"
-// ActionNodes actionNodes(logger); // Create an instance of ActionNodes and pass the logger reference
+#define ACTION_NODES_ON (true)
+#if ACTION_NODES_ON
+#include "ActionNodes.h"
+ActionNodes actionNodes(logger); // Create an instance of ActionNodes and pass the logger reference
+#endif
 
 void startWebServer()
 {
@@ -182,6 +194,7 @@ void startWebServer()
 
 void setup()
 {
+  pinMode(pinPIR, INPUT);
   Serial.begin(115200);
   Serial.println("\n*** SensorNodeESP: HUB ***");
   LittleFS.begin();
@@ -222,6 +235,7 @@ void setup()
   while (msLastTimeSync == 0)
     delay(200);
   Serial.println("Time synchronized!");
+  logger.add("Info", "HUB", "HUB started");
   // Serial.println(msLastTimeSync);
 
   wifiConfig(true);
@@ -253,7 +267,9 @@ void setup()
   // azureMqttClient.setServer(mqtt_server, mqtt_port);
   // azureMqttClient.setCallback(azureCallback);
 
-  // actionNodes.init();
+#if ACTION_NODES_ON
+  actionNodes.init();
+#endif
 }
 
 String message;
@@ -265,7 +281,7 @@ void loop()
   {
     // Serial.println("main hub: seh.isNewMessageReceived()");
     auto peer = seh.getPeerInfo();
-    if (peer != NULL)
+    if (peer != nullptr)
     {
       // #ifdef BANOVO_BRDO
       if (peer->device == Device::ESP32BattConn)
@@ -274,7 +290,7 @@ void loop()
       // #endif
       {
         auto notif = GetNotif(WaterDetected);
-        if (notif != NULL)
+        if (notif != nullptr)
         {
           if (notif->wa_msg)
           {
@@ -284,7 +300,7 @@ void loop()
             // VISOK NIVO VODE U SUDOPERI 💦
             auto res = NotifyWhatsApp::sendMessage("%F0%9F%92%A5+Stan,+kuhinja,+sudopera:%0AVISOK+NIVO+VODE+U+SUDOPERI!+%F0%9F%92%A6");
             if (res != CMB_OK)
-              logger.add(CMB_LOG_TYPE, "ESP32Hub", NotifyWhatsApp::errorMessage(res));
+              logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
             // wifiConfig(true);
           }
           if (notif->buzz)
@@ -295,7 +311,7 @@ void loop()
       if (peer->device == Device::ESP32C3Xiao)
       {
         auto notif = GetNotif(MovementDetected);
-        if (notif != NULL)
+        if (notif != nullptr)
         {
           if (notif->wa_msg)
           {
@@ -303,7 +319,7 @@ void loop()
             // auto res = NotifyWhatsApp::sendMessage("Movement+detected+in+the+room!+%F0%9F%94%B4");// Not tested
             // auto res = NotifyWhatsApp::sendMessage("Movement+detected+in+the+room"); // Tested OK
             if (res != CMB_OK)
-              logger.add(CMB_LOG_TYPE, "ESP32Hub", NotifyWhatsApp::errorMessage(res));
+              logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
           }
           if (notif->buzz)
             buzzer.blinkCritical();
@@ -318,46 +334,44 @@ void loop()
   getLocalTime(&ti);
   tw.buzzIN();
 
-  // restart ESP32 at 22:22:22 every day to get current time from NTP server
-  // if (ti.tm_hour == 22 && ti.tm_min == 22 && ti.tm_sec == 22)
-  //   ESP.restart();
+#if ACTION_NODES_ON
+  actionNodes.loop();
+  if (actionNodes.isNewMsgAvailableForHub())
+  {
+    auto msg = actionNodes.getMessageForNode(nullptr); // NULL means get message for the hub itself
+    if (msg != nullptr)
+    {
+      char *res;
+      if ((res = actionNodes.parseIniLine(msg->commandText, "buzzOnMinSet")) != nullptr)
+        tw.setBuzzOnMin(atoi(res));
 
-  //* TEST if ESP can "Talk to the Internet (to sync NTP time, send data to Azure, etc.)"
-  // if (ti.tm_hour == 23 && ti.tm_min == 58 && ti.tm_sec == 10)
-  // {
-  //   auto res = NotifyWhatsApp::sendMessage("Hey+now+:)");
-  //   if (res != 200) // 200 = OK, log if not OK
-  //     Serial.println("WhatsApp Bot error res: " + String(res));
-  // }
+      // Serial.printf("[HUB] New message for hub: %s\n", msg->commandText);
+      // logger.add("Azure", "HUB", (String("New action message for hub: ") + (msg->commandText)).c_str());
+      // if (msg->newSleepInterval >= 0)
+      //   hubBeepOnMin = msg->newSleepInterval;
+      delete msg; // Free memory allocated for the message
+    }
+    actionNodes.clearNewMsgAvailableForHub();
+  }
+#endif
 
-  // if (!azureMqttClient.connected())
-  // {
-  //   static ulong lastReconnectAttempt = 0;
-  //   ulong now = millis();
-  //   if (now - lastReconnectAttempt > 10000) //* make this interval longer after a few tries
-  //   {
-  //     lastReconnectAttempt = now;
-  //     connectToAzure();
-  //   }
-  // }
-  // else
-  //   azureMqttClient.loop();
-
-  // actionNodes.loop();
-  // if (actionNodes.isNewMsgAvailableForHub())
-  // {
-  //   // Serial.println("main hub: actionNodes.isNewMsgAvailableForHub()");
-  //   auto msg = actionNodes.getMessageForNode(nullptr); // NULL means get message for the hub itself
-  //   if (msg != nullptr)
-  //   {
-  //     Serial.printf("[HUB] New message for hub: %s\n", msg->commandText);
-  //     // logger.add("Azure", "HUB", (String("New action message for hub: ") + (msg->commandText)).c_str());
-  //     // if (msg->newSleepInterval >= 0)
-  //     //   hubBeepOnMin = msg->newSleepInterval;
-  //     delete msg; // Free the memory allocated for the message
-  //   }
-  //   actionNodes.clearNewMsgAvailableForHub();
-  // }
+  if (digitalRead(pinPIR) == HIGH) // for testing
+  // if (digitalRead(pinPIR) == HIGH && (msLastPirHigh == 0 || (millis() - msLastPirHigh) > PIR_COOLDOWN))
+  {
+    auto notif = GetNotif(HubMovementDetected);
+    if (notif != nullptr)
+    {
+      if (notif->wa_msg)
+      {
+        auto res = NotifyWhatsApp::sendMessage("ESP32+Hub:+Movement+detected!");
+        if (res != CMB_OK)
+          logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
+      }
+      if (notif->buzz) // this make sense only for testing
+        buzzer.blinkWarning();
+    }
+    msLastPirHigh = millis();
+  }
 
   delay(10);
 }

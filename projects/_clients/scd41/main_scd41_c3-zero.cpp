@@ -167,7 +167,10 @@ void setup()
     while (millis() < msPressBtnForFRC + 5 * SECOND)
     {
         if (digitalRead(btn.pin()) == LOW)
+        {
             startFRC = true;
+            break;
+        }
         delay(20);
     }
     ledOn(false);

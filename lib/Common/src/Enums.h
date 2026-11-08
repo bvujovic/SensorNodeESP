@@ -61,6 +61,7 @@ enum EventType
 enum EnumNotification
 {
   WaterDetected = 1,
+  HubMovementDetected,
   MovementDetected,
   CO2_800,
   AQI4,

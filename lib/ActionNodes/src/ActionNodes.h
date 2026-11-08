@@ -47,21 +47,21 @@ private:
   //     // { 3, "Balcony" }
   // };
 
-// struct Device
-// {
-//   uint8_t mac[6];
-//   const char *name;
-// };
+  // struct Device
+  // {
+  //   uint8_t mac[6];
+  //   const char *name;
+  // };
 
-// const Device devices[];
+  // const Device devices[];
 
-// static const int x;
-// static const int y[];
-// static const Device devices[];
+  // static const int x;
+  // static const int y[];
+  // static const Device devices[];
 
-// static const Device devices[] = {
-//     {{0xAA, 0xBB, 0xCC, 0x11, 0x22, 0x33}, "Device 1"},
-//     {{0xAA, 0xBB, 0xCC, 0x44, 0x55, 0x66}, "Device 2"}};
+  // static const Device devices[] = {
+  //     {{0xAA, 0xBB, 0xCC, 0x11, 0x22, 0x33}, "Device 1"},
+  //     {{0xAA, 0xBB, 0xCC, 0x44, 0x55, 0x66}, "Device 2"}};
 
   Logger &logger;
 
@@ -89,4 +89,6 @@ public:
 
   // // Change how often should hub beep. -1: no changes, 0: turn off beeps, >0 (e.g. 10) beep every x minutes
   // int getHubBeepOnMin() { return hubBeepOnMin; }
+
+  char *parseIniLine(char *line, const char *prop);
 };
