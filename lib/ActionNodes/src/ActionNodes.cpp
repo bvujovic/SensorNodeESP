@@ -229,7 +229,7 @@ char *ActionNodes::parseIniLine(char *line, const char *prop)
   // e.g. x=5
   auto n = strlen(prop);
   Serial.println(n);
-  if (strncmp(prop, line, n) == 0) // 
-    return (line[n] == '=') ? line + n+ 1 : nullptr;
+  if (strncmp(prop, line, n) == 0) //
+    return (line[n] == '=') ? line + n + 1 : nullptr;
   return nullptr;
 }

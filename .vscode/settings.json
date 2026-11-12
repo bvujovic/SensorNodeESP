@@ -16,5 +16,8 @@
         "sntp.h": "c",
         "cctype": "cpp",
         "regex": "cpp"
-    }
+    },
+    "editor.tabSize": 2,
+    "editor.insertSpaces": true,
+    "editor.detectIndentation": false
 }

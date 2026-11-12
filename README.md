@@ -46,9 +46,6 @@ ESP32 device wakes on a pin event (e.g. wires are submerged, PIR signals HIGH...
   - [ ] SCD30:
     - [ ] Button click: print log on Serial and send data (prev data or wait for new?) to the hub
   - [ ] Add more sensor nodes
-    - [x] SCD41 (CO2 sensor) (try to use this sensor in the same way as SCD30)
-        - [x] Test SCD41 sensor values - compare them to SCD30 data
-        - [x] Clean up SCD41 client project folder: remove unused sketches
     - [ ] Microphone (noise levels)
   - partitions_hub.csv: These are valid, tested settings for APP and SPIFFS storage size:
     - app0,app,ota_0,0x10000,0x110000,

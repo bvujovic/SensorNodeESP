@@ -156,6 +156,7 @@ void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
       return;
     }
 
+    Notification *notif;
     // handling data from nodes (sensors)
     if (p->type == SensorType::EnsDht)
     {
@@ -163,11 +164,16 @@ void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
       memcpy(&ad, incomingData, len);
       sprintf(line, "%.1f;%u;%u;%u;%u;%u", ad.temperature, ad.humidity, ad.status, ad.ECO2, ad.TVOC, ad.AQI);
       Serial.println(line);
-      if (GetNotif(ECO2_1000)->buzz && ad.ECO2 >= 1000)
+      // if (GetNotif(ECO2_1000)->buzz && ad.ECO2 >= 1000)
+      //   buzzer.blinkWarning();
+      notif = Notification::getNotifById(ECO2_1000);
+      if (notif != nullptr && notif->getBuzz() && ad.ECO2 >= 1000)
         buzzer.blinkWarning();
-      if (GetNotif(AQI4)->buzz && ad.AQI == 4)
+      notif = Notification::getNotifById(AQI4);
+      if (notif != nullptr && notif->getBuzz() && ad.AQI == 4)
         buzzer.blinkWarning();
-      if (GetNotif(AQI5)->buzz && ad.AQI == 5)
+      notif = Notification::getNotifById(AQI5);
+      if (notif != nullptr && notif->getBuzz() && ad.AQI == 5)
         buzzer.blinkCritical();
       logger.add(ToString::SensorTypes[p->type], ToString::Devices[p->device], line);
     }
@@ -177,7 +183,8 @@ void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
       memcpy(&ad, incomingData, len);
       sprintf(line, "%.1f;%u;%u", ad.temperature, ad.humidity, ad.ECO2);
       Serial.println(line);
-      if (GetNotif(CO2_800)->buzz && ad.ECO2 >= 800)
+      notif = Notification::getNotifById(CO2_800);
+      if (notif != nullptr && notif->getBuzz() && ad.ECO2 >= 800)
         buzzer.blinkWarning();
       logger.add(ToString::SensorTypes[p->type], ToString::Devices[p->device], line);
     }

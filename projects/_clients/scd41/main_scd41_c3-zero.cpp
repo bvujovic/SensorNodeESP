@@ -26,18 +26,18 @@ const uint32_t ledColorGreen = Adafruit_NeoPixel::Color(0, 255, 0);
 const uint32_t ledColorRed = Adafruit_NeoPixel::Color(255, 0, 0);
 void ledStart()
 {
-    strip.begin();
-    strip.setBrightness(10);
-    strip.clear();
-    strip.show();
+  strip.begin();
+  strip.setBrightness(10);
+  strip.clear();
+  strip.show();
 }
 void ledOn(bool on, ulong ledColor = ledColorRed)
 {
-    if (on)
-        strip.setPixelColor(0, ledColor);
-    else
-        strip.clear();
-    strip.show();
+  if (on)
+    strip.setPixelColor(0, ledColor);
+  else
+    strip.clear();
+  strip.show();
 }
 
 // void ledOn(bool on) { digitalWrite(pinLED, !on); }
@@ -49,19 +49,19 @@ void ledOn(bool on, ulong ledColor = ledColorRed)
 // }
 void ledOnBlink(int times, int msInterval, uint32_t ledColor = ledColorRed)
 {
-    for (int i = 0; i < times; i++)
-    {
-        ledOn(true, ledColor);
-        delay(msInterval);
-        ledOn(false);
-        delay(msInterval);
-    }
+  for (int i = 0; i < times; i++)
+  {
+    ledOn(true, ledColor);
+    delay(msInterval);
+    ledOn(false);
+    delay(msInterval);
+  }
 }
 void ledOnForever()
 {
-    ledOn(true);
-    while (true)
-        delay(SECOND);
+  ledOn(true);
+  while (true)
+    delay(SECOND);
 }
 // void ledOnRestart()
 // {
@@ -78,16 +78,16 @@ static int16_t error;         // result (error code) of SCD41 functions, 0 = no 
 
 enum Phase
 {
-    WaitPhase,    // Waiting
-    PreparePhase, // Get time[, measure] - rename to ReadyPhase?
-    PhaseCount
+  WaitPhase,    // Waiting
+  PreparePhase, // Get time[, measure] - rename to ReadyPhase?
+  PhaseCount
 };
 Phase phase;
 void nextPhase()
 {
-    // phase = (phase == WaitPhase) ? PreparePhase : WaitPhase;
-    phase = static_cast<Phase>((static_cast<int>(phase) + 1) % PhaseCount);
-    // Serial.println(String("Next phase: ") + (phase == WaitPhase ? "WaitPhase" : "PreparePhase"));
+  // phase = (phase == WaitPhase) ? PreparePhase : WaitPhase;
+  phase = static_cast<Phase>((static_cast<int>(phase) + 1) % PhaseCount);
+  // Serial.println(String("Next phase: ") + (phase == WaitPhase ? "WaitPhase" : "PreparePhase"));
 }
 
 #include "AirData.h"
@@ -101,7 +101,7 @@ uint8_t *mac = macSoftEsp32BanovoBrdoHub;
 esp_now_peer_info_t peerInfo;
 
 #include "TimeSlotSend.h"
-#define ITV_TIME_SLOT_MIN (10)  // Time slot in minutes (send data every ITV_TIME_SLOT_MIN minutes at slotSec seconds after the minute mark)
+#define ITV_TIME_SLOT_MIN (10) // Time slot in minutes (send data every ITV_TIME_SLOT_MIN minutes at slotSec seconds after the minute mark)
 #define ITV_TIME_SLOT_SEC (15) // Seconds after the minute mark to send data (e.g. 5 means send at 11:00:05, 11:10:05...)
 TimeSlotSend tss(ITV_TIME_SLOT_MIN, ITV_TIME_SLOT_SEC, 15, 150, 60);
 
@@ -109,183 +109,183 @@ int cntTimeReqRetries = 0; // Count of fast time request retries
 ulong msTimeReqSent = 0;
 void sendTimeRequest()
 {
-    if (msTimeReqSent == 0 || millis() > msTimeReqSent + 5 * SECOND)
+  if (msTimeReqSent == 0 || millis() > msTimeReqSent + 5 * SECOND)
+  {
+    if (millis() - msTimeReqSent < 10 * SECOND)
     {
-        if (millis() - msTimeReqSent < 10 * SECOND)
-        {
-            cntTimeReqRetries++;
-            if (cntTimeReqRetries > 3)
-            {
-                Serial.println("Time request retries exceeded");
-                ledOnForever();
-            }
-        }
-        else
-            cntTimeReqRetries = 0;
-        msTimeReqSent = millis();
-        Serial.println(String("sendTimeRequest @ ") + tss.getCurrentTime(millis()));
-        // tss.timeReqIsSent(millis());
-        auto res = esp_now_send(mac, (uint8_t *)tss.getCmdTime(), strlen(tss.getCmdTime()));
-        if (res != ESP_OK)
-            Serial.println("ESP-NOW time request send error: " + String(res));
+      cntTimeReqRetries++;
+      if (cntTimeReqRetries > 3)
+      {
+        Serial.println("Time request retries exceeded");
+        ledOnForever();
+      }
     }
+    else
+      cntTimeReqRetries = 0;
+    msTimeReqSent = millis();
+    Serial.println(String("sendTimeRequest @ ") + tss.getCurrentTime(millis()));
+    // tss.timeReqIsSent(millis());
+    auto res = esp_now_send(mac, (uint8_t *)tss.getCmdTime(), strlen(tss.getCmdTime()));
+    if (res != ESP_OK)
+      Serial.println("ESP-NOW time request send error: " + String(res));
+  }
 }
 
 void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
 {
-    tss.onTimeStringRecv(incomingData, len, millis(), true);
+  tss.onTimeStringRecv(incomingData, len, millis(), true);
 }
 
 // If there is an error returned from some SCD41 function - print error message to Serial
 void handleSensorErrorIN()
 {
-    if (error != NoError)
-    {
-        errorToString(error, errorMessage, sizeof(errorMessage));
-        Serial.printf("SCD41 error: %d, %s\n", error, errorMessage);
-        ledOnForever();
-    }
+  if (error != NoError)
+  {
+    errorToString(error, errorMessage, sizeof(errorMessage));
+    Serial.printf("SCD41 error: %d, %s\n", error, errorMessage);
+    ledOnForever();
+  }
 }
 
 void setup()
 {
-    Serial.begin(115200);
-    ledStart();
+  Serial.begin(115200);
+  ledStart();
 
-    Wire.begin(pinSDA, pinSCL);
-    sensor.begin(Wire, SCD41_I2C_ADDR_62);
-    delay(100);
+  Wire.begin(pinSDA, pinSCL);
+  sensor.begin(Wire, SCD41_I2C_ADDR_62);
+  delay(100);
 
-    error = sensor.wakeUp();
-    handleSensorErrorIN();
-    error = sensor.stopPeriodicMeasurement();
-    handleSensorErrorIN();
+  error = sensor.wakeUp();
+  handleSensorErrorIN();
+  error = sensor.stopPeriodicMeasurement();
+  handleSensorErrorIN();
 
-    ulong msPressBtnForFRC = millis(); // User should press a button if they want to perform forced recalibration (FRC) on startup
-    ledOn(true, ledColorGreen);
-    bool startFRC = false;
-    while (millis() < msPressBtnForFRC + 5 * SECOND)
+  ulong msPressBtnForFRC = millis(); // User should press a button if they want to perform forced recalibration (FRC) on startup
+  ledOn(true, ledColorGreen);
+  bool startFRC = false;
+  while (millis() < msPressBtnForFRC + 5 * SECOND)
+  {
+    if (digitalRead(btn.pin()) == LOW)
     {
-        if (digitalRead(btn.pin()) == LOW)
-        {
-            startFRC = true;
-            break;
-        }
-        delay(20);
+      startFRC = true;
+      break;
     }
-    ledOn(false);
-    if (startFRC)
-    {
-        Serial.println("Forced recalibration (FRC)...");
-        ledOnBlink(5, 200, ledColorGreen);
-        auto msStartFrc = millis(); // Start time for forced calibration
-        error = sensor.startLowPowerPeriodicMeasurement();
-        handleSensorErrorIN();
-        ledOnBlink(ITV_FRC_PRE / 4, 2 * SECOND, ledColorGreen); // 4 = 2 intervals (ON and OFF) * 2 seconds
-        error = sensor.stopPeriodicMeasurement();
-        handleSensorErrorIN();
-        delay(SECOND);
-        uint16_t frcCorrection;
-        sensor.performForcedRecalibration(425, frcCorrection);
-        delay(SECOND);
-        if (error != NoError || frcCorrection == 0xFFFF)
-            ledOnForever();
-    }
-    else
-        Serial.println("Normal startup mode.");
-
+    delay(20);
+  }
+  ledOn(false);
+  if (startFRC)
+  {
+    Serial.println("Forced recalibration (FRC)...");
+    ledOnBlink(5, 200, ledColorGreen);
+    auto msStartFrc = millis(); // Start time for forced calibration
     error = sensor.startLowPowerPeriodicMeasurement();
     handleSensorErrorIN();
-    Serial.println("SCD41 low-power mode started");
-    // lastReport = millis();
+    ledOnBlink(ITV_FRC_PRE / 4, 2 * SECOND, ledColorGreen); // 4 = 2 intervals (ON and OFF) * 2 seconds
+    error = sensor.stopPeriodicMeasurement();
+    handleSensorErrorIN();
+    delay(SECOND);
+    uint16_t frcCorrection;
+    sensor.performForcedRecalibration(425, frcCorrection);
+    delay(SECOND);
+    if (error != NoError || frcCorrection == 0xFFFF)
+      ledOnForever();
+  }
+  else
+    Serial.println("Normal startup mode.");
 
-    btn.attachDoubleClick(
-        []()
-        {
-            error = sensor.stopPeriodicMeasurement();
-            handleSensorErrorIN();
+  error = sensor.startLowPowerPeriodicMeasurement();
+  handleSensorErrorIN();
+  Serial.println("SCD41 low-power mode started");
+  // lastReport = millis();
 
-            float tempOffset = 0.0f;
-            // sensor.setTemperatureOffset(tempOffset);
-            auto error = sensor.getTemperatureOffset(tempOffset);
-            if (!error)
-                printf("Temperature offset set to %.2f °C\n", tempOffset);
-            else
-                printf("Failed to get temperature offset, error code: %d\n", error);
+  btn.attachDoubleClick(
+      []()
+      {
+        error = sensor.stopPeriodicMeasurement();
+        handleSensorErrorIN();
 
-            uint16_t alt = 170;
-            // sensor.setSensorAltitude(alt);
-            error = sensor.getSensorAltitude(alt);
-            if (!error)
-                printf("Altitude: %d m\n", alt);
-            else
-                printf("Failed to get altitude, error code: %d\n", error);
+        float tempOffset = 0.0f;
+        // sensor.setTemperatureOffset(tempOffset);
+        auto error = sensor.getTemperatureOffset(tempOffset);
+        if (!error)
+          printf("Temperature offset set to %.2f °C\n", tempOffset);
+        else
+          printf("Failed to get temperature offset, error code: %d\n", error);
 
-            // print ASC data
-            sensor.setAutomaticSelfCalibrationEnabled(false);
-            uint16_t ascEnabled;
-            error = sensor.getAutomaticSelfCalibrationEnabled(ascEnabled);
-            if (!error)
-                printf("ASC enabled: %d\n", ascEnabled);
-            // else
-            //   printf("Failed to get ASC status, error code: 0x%04X\n", error);
+        uint16_t alt = 170;
+        // sensor.setSensorAltitude(alt);
+        error = sensor.getSensorAltitude(alt);
+        if (!error)
+          printf("Altitude: %d m\n", alt);
+        else
+          printf("Failed to get altitude, error code: %d\n", error);
 
-            // // sensor.setAutomaticSelfCalibrationInitialPeriod(4); // default is 44
-            // uint16_t ascInitialPeriod;
-            // error = sensor.getAutomaticSelfCalibrationInitialPeriod(ascInitialPeriod);
-            // if (!error)
-            //     printf("ASC initial period: %d\n", ascInitialPeriod);
+        // print ASC data
+        sensor.setAutomaticSelfCalibrationEnabled(false);
+        uint16_t ascEnabled;
+        error = sensor.getAutomaticSelfCalibrationEnabled(ascEnabled);
+        if (!error)
+          printf("ASC enabled: %d\n", ascEnabled);
+        // else
+        //   printf("Failed to get ASC status, error code: 0x%04X\n", error);
 
-            // // sensor.setAutomaticSelfCalibrationStandardPeriod(168); // default is 156
-            // uint16_t ascStandardPeriod;
-            // error = sensor.getAutomaticSelfCalibrationStandardPeriod(ascStandardPeriod);
-            // if (!error)
-            //     printf("ASC standard period: %d\n", ascStandardPeriod);
+        // // sensor.setAutomaticSelfCalibrationInitialPeriod(4); // default is 44
+        // uint16_t ascInitialPeriod;
+        // error = sensor.getAutomaticSelfCalibrationInitialPeriod(ascInitialPeriod);
+        // if (!error)
+        //     printf("ASC initial period: %d\n", ascInitialPeriod);
 
-            // // sensor.setAutomaticSelfCalibrationTarget(430);
-            // uint16_t ascTarget;
-            // error = sensor.getAutomaticSelfCalibrationTarget(ascTarget);
-            // if (!error)
-            //     printf("ASC target: %d\n", ascTarget);
+        // // sensor.setAutomaticSelfCalibrationStandardPeriod(168); // default is 156
+        // uint16_t ascStandardPeriod;
+        // error = sensor.getAutomaticSelfCalibrationStandardPeriod(ascStandardPeriod);
+        // if (!error)
+        //     printf("ASC standard period: %d\n", ascStandardPeriod);
 
-            //* Persist settings to EEPROM (optional, only needed if you want to save the current configuration)
-            // sensor.persistSettings();
-            // Serial.println("Settings persisted to EEPROM.");
+        // // sensor.setAutomaticSelfCalibrationTarget(430);
+        // uint16_t ascTarget;
+        // error = sensor.getAutomaticSelfCalibrationTarget(ascTarget);
+        // if (!error)
+        //     printf("ASC target: %d\n", ascTarget);
 
-            error = sensor.startLowPowerPeriodicMeasurement();
-            handleSensorErrorIN();
-        });
+        //* Persist settings to EEPROM (optional, only needed if you want to save the current configuration)
+        // sensor.persistSettings();
+        // Serial.println("Settings persisted to EEPROM.");
 
-    // tss.setItvTimeRespWait(5000); // 5 sec to wait for time response
-    WiFi.mode(WIFI_STA);
-    WiFi.setTxPower(WIFI_POWER_13dBm); // adjust power for wifi antenna, default is max power
-    while (esp_now_init() != ESP_OK)
-    {
-        Serial.println("ESP NOW INIT FAIL");
-        ledOnForever();
-    }
-    // auto res = esp_now_register_recv_cb(esp_now_recv_cb_t(OnDataRecv));
-    auto res = esp_now_register_recv_cb(OnDataRecv);
-    if (res != ESP_OK)
-    {
-        Serial.printf("Register receiver code: %X\n", res);
-        // esp_now_set_self_role(ESP_NOW_ROLE_CONTROLLER);
-        // esp_now_register_send_cb(OnDataSent);
-        ledOnForever();
-    }
+        error = sensor.startLowPowerPeriodicMeasurement();
+        handleSensorErrorIN();
+      });
 
-    memcpy(peerInfo.peer_addr, mac, 6);
-    peerInfo.channel = 0; // use current channel
-    peerInfo.encrypt = false;
-    res = esp_now_add_peer(&peerInfo);
-    if (res != ESP_OK)
-    {
-        printf("esp_now_add_peer res: 0x%X\n", res);
-        ledOnForever();
-    }
-    sendTimeRequest();
-    phase = PreparePhase;
-    Serial.println("Setup complete");
+  // tss.setItvTimeRespWait(5000); // 5 sec to wait for time response
+  WiFi.mode(WIFI_STA);
+  WiFi.setTxPower(WIFI_POWER_13dBm); // adjust power for wifi antenna, default is max power
+  while (esp_now_init() != ESP_OK)
+  {
+    Serial.println("ESP NOW INIT FAIL");
+    ledOnForever();
+  }
+  // auto res = esp_now_register_recv_cb(esp_now_recv_cb_t(OnDataRecv));
+  auto res = esp_now_register_recv_cb(OnDataRecv);
+  if (res != ESP_OK)
+  {
+    Serial.printf("Register receiver code: %X\n", res);
+    // esp_now_set_self_role(ESP_NOW_ROLE_CONTROLLER);
+    // esp_now_register_send_cb(OnDataSent);
+    ledOnForever();
+  }
+
+  memcpy(peerInfo.peer_addr, mac, 6);
+  peerInfo.channel = 0; // use current channel
+  peerInfo.encrypt = false;
+  res = esp_now_add_peer(&peerInfo);
+  if (res != ESP_OK)
+  {
+    printf("esp_now_add_peer res: 0x%X\n", res);
+    ledOnForever();
+  }
+  sendTimeRequest();
+  phase = PreparePhase;
+  Serial.println("Setup complete");
 }
 
 // ulong msLastTssCheck = 0;
@@ -293,65 +293,65 @@ ulong msNextTimeReq = 0;
 
 void loop()
 {
-    delay(20);
-    btn.tick();
-    auto ms = millis();
-    // if (ms > msLastTssCheck + 1000) //* testing
-    // {
-    //     msLastTssCheck = ms;
-    //     printf("%.1f\t%.1f\n", ms / 1000.0, tss.getMsTimeToSendData() / 1000.0);
-    // }
-    if (phase == WaitPhase)
-    {
-        if (ms > msNextTimeReq)
-            nextPhase();
-        else
-            return;
-    }
+  delay(20);
+  btn.tick();
+  auto ms = millis();
+  // if (ms > msLastTssCheck + 1000) //* testing
+  // {
+  //     msLastTssCheck = ms;
+  //     printf("%.1f\t%.1f\n", ms / 1000.0, tss.getMsTimeToSendData() / 1000.0);
+  // }
+  if (phase == WaitPhase)
+  {
+    if (ms > msNextTimeReq)
+      nextPhase();
+    else
+      return;
+  }
 
-    // if (tss.getMsTimeReqSent() == 0)
-    if (msTimeReqSent == 0)
-        sendTimeRequest();
-    else if (millis() > msTimeReqSent + 5 * SECOND)
-    {
-        if (tss.getStrTime()[0] == '\0')
-            sendTimeRequest();
-    }
+  // if (tss.getMsTimeReqSent() == 0)
+  if (msTimeReqSent == 0)
+    sendTimeRequest();
+  else if (millis() > msTimeReqSent + 5 * SECOND)
+  {
+    if (tss.getStrTime()[0] == '\0')
+      sendTimeRequest();
+  }
 
-    if (!tss.isTimeToSendData(ms) || ms < msNextTimeReq + 5 * SECOND)
-        return;
+  if (!tss.isTimeToSendData(ms) || ms < msNextTimeReq + 5 * SECOND)
+    return;
 
-    bool isDataReady = false;
-    ulong startTime = ms;
-    const ulong TIMEOUT_MS = 6000;
-    // Poll until data is ready or timeout expires
-    while (!isDataReady && (millis() < startTime + TIMEOUT_MS))
+  bool isDataReady = false;
+  ulong startTime = ms;
+  const ulong TIMEOUT_MS = 6000;
+  // Poll until data is ready or timeout expires
+  while (!isDataReady && (millis() < startTime + TIMEOUT_MS))
+  {
+    delay(200);                             // yield to avoid hammering the I2C bus
+    sensor.getDataReadyStatus(isDataReady); //? Check !error here? If error, break and report?
+  }
+  if (isDataReady)
+  {
+    uint16_t co2;
+    float temp = 0.0f, humidity = 0.0f;
+    error = sensor.readMeasurement(co2, temp, humidity);
+    if (!error)
     {
-        delay(200);                             // yield to avoid hammering the I2C bus
-        sensor.getDataReadyStatus(isDataReady); //? Check !error here? If error, break and report?
+      Serial.printf("CO2: %d ppm | T: %.2f °C | RH: %.2f %%\n", co2, temp, humidity);
+      airData.ECO2 = co2;
+      airData.temperature = temp;
+      airData.humidity = humidity + 0.5f; // Round humidity
+      printf("Sending data via ESP-NOW, millis: %lu\t%s\n", millis(), tss.getCurrentTime(millis()));
+      auto res = esp_now_send(mac, (uint8_t *)&airData, sizeof(airData));
+      if (res != 0)
+        Serial.println("ESP-NOW send error: " + String(res));
+      if (ITV_TIME_SLOT_MIN - 1 > 0)
+        msNextTimeReq = millis() + (ITV_TIME_SLOT_MIN - 1) * 60 * SECOND;
+      else
+        ledOnForever();
+      // tss.resetMsTimeReqSent();
+      msTimeReqSent = 0;
+      nextPhase();
     }
-    if (isDataReady)
-    {
-        uint16_t co2;
-        float temp = 0.0f, humidity = 0.0f;
-        error = sensor.readMeasurement(co2, temp, humidity);
-        if (!error)
-        {
-            Serial.printf("CO2: %d ppm | T: %.2f °C | RH: %.2f %%\n", co2, temp, humidity);
-            airData.ECO2 = co2;
-            airData.temperature = temp;
-            airData.humidity = humidity + 0.5f; // Round humidity
-            printf("Sending data via ESP-NOW, millis: %lu\t%s\n", millis(), tss.getCurrentTime(millis()));
-            auto res = esp_now_send(mac, (uint8_t *)&airData, sizeof(airData));
-            if (res != 0)
-                Serial.println("ESP-NOW send error: " + String(res));
-            if (ITV_TIME_SLOT_MIN - 1 > 0)
-                msNextTimeReq = millis() + (ITV_TIME_SLOT_MIN - 1) * 60 * SECOND;
-            else
-                ledOnForever();
-            // tss.resetMsTimeReqSent();
-            msTimeReqSent = 0;
-            nextPhase();
-        }
-    }
+  }
 }

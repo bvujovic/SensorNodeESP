@@ -4,7 +4,7 @@
 //* Current consumption: ~150mA
 
 #include <Arduino.h>
-#include "Enums.h" // Define location here (BANOVO_BRDO, VRANIC)
+#include "Enums.h"                      // Define location here (BANOVO_BRDO, VRANIC)
 constexpr ulong SECOND = 1000UL;        // 1 second in milliseconds
 constexpr ulong MINUTE = 60UL * SECOND; // 1 minute in milliseconds
 
@@ -15,7 +15,7 @@ const byte pinBuzzer = 14;
 #endif
 
 // PIR sensor on the hub: intruder detection without adding another node
-const byte pinPIR = 23; // 16 works well
+const byte pinPIR = 23;                    // 16 works well
 constexpr ulong PIR_COOLDOWN = 5 * MINUTE; // 5 minutes cooldown (no notifications) after PIR sensor is triggered
 ulong msLastPirHigh = 0;
 
@@ -131,24 +131,28 @@ void startWebServer()
             {
         if (req->hasArg("id")) // http://192.168.0.80/nots?id=B1&val=1
         {
-            int id = req->arg("id").substring(1).toInt();
-            int val = req->arg("val").toInt();
-            for (auto &&n : notifications)
-                if (n.id == id)
-                {
-                    if (req->arg("id")[0] == 'B')
-                        n.buzz = val;
-                    else
-                        n.wa_msg = val;
-                }
-            req->send(200, "text/plain", "");
+          auto argId = req->arg("id");
+          auto notifType = argId[0];
+          auto id = argId.substring(1).toInt();
+          auto val = req->arg("val").toInt();
+          auto notif = Notification::getNotifById((EnumNotification)id);
+          // for (auto &&n : notifications)
+          //     if (n.id == id)
+          if (notif != nullptr)
+          {
+            if (notifType == 'B')
+              notif->setBuzz(val, millis());
+            else
+              notif->setWaMsg(val, millis());
+          }
+          req->send(200, "text/plain", "");
         }
         else // http://192.168.0.80/nots
         {
             String s;
-            for (auto &&n : notifications)
+            for (auto &&n : Notification::getAll())
             {
-                sprintf(line, "%d\t%s\t%d\t%d\n", n.id, n.name.c_str(), n.buzz, n.wa_msg);
+                sprintf(line, "%d\t%s\t%d\t%d\n", n.getId(), n.getName().c_str(), n.getBuzz(), n.getWaMsg());
                 s += line;
             }
             req->send(200, "text/plain", s);
@@ -289,10 +293,10 @@ void loop()
       // if (peer->device == Device::ESP32C3SuperMiniBlue)
       // #endif
       {
-        auto notif = GetNotif(WaterDetected);
+        auto notif = Notification::getNotifById(WaterDetected);
         if (notif != nullptr)
         {
-          if (notif->wa_msg)
+          if (notif->getWaMsg())
           {
             // wifiConfig(false); //? test if this is necessary? probably not
             // delay(3000);
@@ -303,7 +307,7 @@ void loop()
               logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
             // wifiConfig(true);
           }
-          if (notif->buzz)
+          if (notif->getBuzz())
             buzzer.blinkCritical();
         }
       }
@@ -358,16 +362,24 @@ void loop()
   if (digitalRead(pinPIR) == HIGH) // for testing
   // if (digitalRead(pinPIR) == HIGH && (msLastPirHigh == 0 || (millis() - msLastPirHigh) > PIR_COOLDOWN))
   {
-    auto notif = GetNotif(HubMovementDetected);
-    if (notif != nullptr)
+    // auto notif = Notification::getNotifById(HubMovementDetected);
+    // if (notif != nullptr)
+    if (Notification::isAnyHubMovementNotif())
     {
-      if (notif->wa_msg)
+      auto notif = Notification::getNotifById(HubMovementDetected);
+      if (notif->getWaMsg())
       {
-        auto res = NotifyWhatsApp::sendMessage("ESP32+Hub:+Movement+detected!");
+        auto whatsAppMsg =
+#if defined(BANOVO_BRDO)
+            "ESP32+Hub+(Banovo+Brdo):+Movement+detected!";
+#elif defined(VRANIC)
+            "ESP32+Hub+(Vranic):+Movement+detected!";
+#endif
+        auto res = NotifyWhatsApp::sendMessage(whatsAppMsg);
         if (res != CMB_OK)
           logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
       }
-      if (notif->buzz) // this make sense only for testing
+      if (notif->getBuzz()) // this make sense only for testing
         buzzer.blinkWarning();
     }
     msLastPirHigh = millis();
