@@ -22,6 +22,7 @@ ulong msLastPirHigh = 0;
 #include <WiFi.h>
 #include <Logger.h>
 Logger logger;
+#include "IniParser.h"
 
 #if defined(BANOVO_BRDO)
 #include <CredWiFi_Vujovic.h>
@@ -94,7 +95,7 @@ void wifiConfig(bool isStaticIP)
   // WiFi.channel(1); // set channel to 1, so ESP-NOW and WiFi AP are on the same channel
 }
 
-#define ACTION_NODES_ON (true)
+#define ACTION_NODES_ON (false)
 #if ACTION_NODES_ON
 #include "ActionNodes.h"
 ActionNodes actionNodes(logger); // Create an instance of ActionNodes and pass the logger reference
@@ -132,7 +133,7 @@ void startWebServer()
         if (req->hasArg("id")) // http://192.168.0.80/nots?id=B1&val=1
         {
           auto argId = req->arg("id");
-          auto notifType = argId[0];
+          auto notifType = argId[0]; // Buzzer ('B') or WhatsApp message ('W')
           auto id = argId.substring(1).toInt();
           auto val = req->arg("val").toInt();
           auto notif = Notification::getNotifById((EnumNotification)id);
@@ -345,14 +346,45 @@ void loop()
     auto msg = actionNodes.getMessageForNode(nullptr); // NULL means get message for the hub itself
     if (msg != nullptr)
     {
-      char *res;
-      if ((res = actionNodes.parseIniLine(msg->commandText, "buzzOnMinSet")) != nullptr)
-        tw.setBuzzOnMin(atoi(res));
+      IniParser parser;
+      if (parser.parseString(msg->commandText))
+      {
+        Serial.println("\nAll pairs:");
+        for (const auto &pair : parser.getPairs())
+          Serial.printf("%s -> %s\n", pair.key, pair.value);
+
+        auto strBuzzOnMin = parser.get("buzzOnMinSet");
+        // Serial.println(strBuzzOnMin == nullptr);
+        if (strBuzzOnMin != nullptr)
+        {
+          auto buzzOnMin = atoi(strBuzzOnMin);
+          tw.setBuzzOnMin(buzzOnMin);
+        }
+
+        auto strNotifId = parser.get("notifId");     // EnumNotification
+        auto strNotifType = parser.get("notifType"); // Buzzer (B) or WhatsApp message (W)
+        auto strNotifVal = parser.get("notifVal");   // 1/0 -> ON/OFF
+        if (strNotifId != nullptr && strNotifType != nullptr && strNotifVal != nullptr)
+        {
+          auto notifId = atoi(strNotifId);
+          auto notifVal = atoi(strNotifVal);
+          auto notif = Notification::getNotifById((EnumNotification)notifId);
+          if (notif != nullptr)
+          {
+            if (strNotifType[0] == 'B')
+              notif->setBuzz(notifVal, millis());
+            if (strNotifType[0] == 'W')
+              notif->setWaMsg(notifVal, millis());
+          }
+        }
+      }
+
+      // char *res;
+      // if ((res = actionNodes.parseIniLine(msg->commandText, "buzzOnMinSet")) != nullptr)
+      //   tw.setBuzzOnMin(atoi(res));
 
       // Serial.printf("[HUB] New message for hub: %s\n", msg->commandText);
       // logger.add("Azure", "HUB", (String("New action message for hub: ") + (msg->commandText)).c_str());
-      // if (msg->newSleepInterval >= 0)
-      //   hubBeepOnMin = msg->newSleepInterval;
       delete msg; // Free memory allocated for the message
     }
     actionNodes.clearNewMsgAvailableForHub();
@@ -371,13 +403,18 @@ void loop()
       {
         auto whatsAppMsg =
 #if defined(BANOVO_BRDO)
-            "ESP32+Hub+(Banovo+Brdo):+Movement+detected!";
+            "%F0%9F%9A%B6+ESP32+Hub+(Banovo+Brdo):+Movement+detected!";
 #elif defined(VRANIC)
             "ESP32+Hub+(Vranic):+Movement+detected!";
 #endif
-        auto res = NotifyWhatsApp::sendMessage(whatsAppMsg);
-        if (res != CMB_OK)
-          logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
+        static ulong msLastMsgSent = 0;
+        if (msLastMsgSent == 0 || millis() - msLastMsgSent > 5 * MINUTE)
+        {
+          auto res = NotifyWhatsApp::sendMessage(whatsAppMsg);
+          if (res != CMB_OK)
+            logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
+          msLastMsgSent = millis();
+        }
       }
       if (notif->getBuzz()) // this make sense only for testing
         buzzer.blinkWarning();

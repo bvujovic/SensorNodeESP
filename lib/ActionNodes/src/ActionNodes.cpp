@@ -29,7 +29,6 @@ void ActionNodes::init()
       [this](char *topic, byte *payload, unsigned int length)
       {
         mqttCallback(topic, payload, length);
-        // Serial.println("mqttCallback end 2");
       });
 }
 

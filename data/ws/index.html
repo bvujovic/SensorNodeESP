@@ -271,8 +271,10 @@
             cmbSensors.appendChild(CreateOption(s, s));
           // if (selectedSensor == NOTHING && sensors.includes('EnsDht'))
           //     selectedSensor = 'EnsDht';
-          if (selectedSensor == NOTHING && sensors.includes('SCD30'))
-            selectedSensor = 'SCD30';
+          // if (selectedSensor == NOTHING && sensors.includes('SCD30'))
+          //   selectedSensor = 'SCD30';
+          if (selectedSensor == NOTHING && sensors.includes('SCD41'))
+            selectedSensor = 'SCD41';
           cmbSensors.value = selectedSensor;
           CmbSensorsChange();
         }
@@ -285,6 +287,14 @@
     function ChkDisplayChartCheck(check) {
       chkDisplayChart.checked = check;
       chkDisplayChart.onchange();
+    }
+
+    // go to next sensor (item) in cmbSensors
+    function CmbNextSensor() {
+      const currentIndex = cmbSensors.selectedIndex;
+      const nextIndex = (currentIndex + 1) % cmbSensors.options.length;
+      cmbSensors.selectedIndex = nextIndex;
+      // CmbSensorsChange();
     }
 
     function CmbSensorsChange() {
@@ -502,7 +512,7 @@
           <select id="cmbFolders" onchange="CmbFoldersChange();">
             <option>---</option>
           </select>
-          <button onclick="RemoveFolder()" title="Remove folder (all logs for selected month)">❌</button>
+          <button onclick="RemoveFolder()" title="Remove Folder (all logs for selected month)">❌</button>
         </td>
       </tr>
       <tr>
@@ -520,6 +530,7 @@
             <option>---</option>
             <!-- <option>test</option> -->
           </select>
+          <button onclick="CmbNextSensor()" title="Next Sensor">🔽</button>
           <span id="spnSensorTypeComment" style="margin-left: 10px;"></span>
         </td>
       </tr>
