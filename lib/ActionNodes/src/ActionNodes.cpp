@@ -22,7 +22,7 @@ void ActionNodes::init()
   // Azure IoT Hub
   azureSecureClient.setInsecure(); // Don't validate the TLS certificate chain (saves memory and avoids certificate expiration crashes)
   azureMqttClient = new PubSubClient(azureSecureClient);
-  azureMqttClient->setServer(SECRET_MQTT_SERVER, 8883);
+  azureMqttClient->setServer(MQTT_HOST, 8883);
 
   // azureMqttClient->setCallback(azureCallback);
   azureMqttClient->setCallback(
@@ -60,7 +60,7 @@ void ActionNodes::connectToAzure()
   Serial.print("Attempting Azure IoT Hub connection... ");
 
   // Azure requires the ClientID, Username, and SAS Token Password
-  if (azureMqttClient->connect(SECRET_DEVICE_ID, SECRET_MQTT_USER, SECRET_SAS_TOKEN))
+  if (azureMqttClient->connect(DEVICE_ID, MQTT_USER, SAS_TOKEN))
   {
     Serial.println("Connected to Azure!");
     auto res = azureMqttClient->subscribe("devices/TestSensorHub/messages/devicebound/#");

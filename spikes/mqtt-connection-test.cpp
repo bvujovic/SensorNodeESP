@@ -12,6 +12,11 @@
 WiFiClientSecure azureSecureClient;
 PubSubClient *azureMqttClient;
 
+constexpr ulong SECOND = (1000);
+ulong secReconnect[] = {10, 20, 60, 300};
+constexpr auto lenReconnect = sizeof(secReconnect) / sizeof(secReconnect[0]);
+int idxReconnect = 0;
+
 const byte pinLed = 8;
 void ledOn(bool on) { digitalWrite(pinLed, !on); }
 void ledOn(bool on, int itv)
@@ -30,7 +35,7 @@ void mqttCallback(char *topic, byte *payload, unsigned int length)
   Serial.print("Payload: ");
   for (unsigned int i = 0; i < length; i++)
     Serial.print((char)payload[i]);
-  Serial.println(); 
+  Serial.println();
   ledOn(true, 1000);
 }
 
@@ -98,8 +103,10 @@ void loop()
   {
     static ulong lastReconnectAttempt = 0;
     ulong now = millis();
-    if (now - lastReconnectAttempt > 10000) //* make this interval longer after a few tries
+    // if (now - lastReconnectAttempt > 10000)
+    if (now - lastReconnectAttempt > secReconnect[idxReconnect] * SECOND)
     {
+      idxReconnect = (idxReconnect + 1) % lenReconnect;
       lastReconnectAttempt = now;
       connectToAzure();
     }

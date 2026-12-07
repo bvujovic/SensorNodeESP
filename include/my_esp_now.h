@@ -39,7 +39,7 @@ void setPeers()
   setPeer(peers + (cntPeers++), macEsp8266Wemos1, SensorType::EnsDht, Device::Wemos1);
   setPeer(peers + (cntPeers++), macEsp8266NodeMCU, SensorType::UndefinedSensorType, Device::ESP8266NodeMCU); // test ESP8266
   setPeer(peers + (cntPeers++), macEsp32BattConnUsbC1, SensorType::SimpleEvent, Device::ESP32BattConn);      // Kitchen Sink
-  setPeer(peers + (cntPeers++), macEsp8266Wemos2, SensorType::SCD30, Device::Wemos1);
+  setPeer(peers + (cntPeers++), macEsp8266Wemos2, SensorType::SCD30, Device::Wemos2);
 #elif defined(VRANIC)
   // setPeer(peers + (cntPeers++), macEsp32C3SuperMiniBlue, SensorType::SimpleEvent, Device::ESP32C3SuperMiniBlue);
   setPeer(peers + (cntPeers++), macEsp32C3Xiao, SensorType::SimpleEvent, Device::ESP32C3Xiao);
@@ -119,7 +119,7 @@ bool burstDetected(const uint8_t *mac)
   {
     discardMsg = false;
     sprintf(line, "Burst detected (%d messages) from MAC address %02X:%02X:%02X:%02X:%02X:%02X", cntBursts, lastMAC[0], lastMAC[1], lastMAC[2], lastMAC[3], lastMAC[4], lastMAC[5]);
-    logger.add("HUB", "HUB", line); // log burst end
+    logger.add("Info", "HUB", line); // log burst end
     cntBursts = 0;
   }
   memcpy(lastMAC, mac, MAC_LEN);
@@ -175,7 +175,7 @@ void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
       notif = Notification::getNotifById(AQI5);
       if (notif != nullptr && notif->getBuzz() && ad.AQI == 5)
         buzzer.blinkCritical();
-      logger.add(ToString::SensorTypes[p->type], ToString::Devices[p->device], line);
+      logger.add(ToString::SensorTypes[p->type], ToString::Devices[p->device], line, false);
     }
     else if (p->type == SensorType::SCD30 || p->type == SensorType::SCD41)
     {
@@ -186,7 +186,7 @@ void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
       notif = Notification::getNotifById(CO2_800);
       if (notif != nullptr && notif->getBuzz() && ad.ECO2 >= 800)
         buzzer.blinkWarning();
-      logger.add(ToString::SensorTypes[p->type], ToString::Devices[p->device], line);
+      logger.add(ToString::SensorTypes[p->type], ToString::Devices[p->device], line, false);
     }
     else if (p->type == SensorType::TempHumSensor)
     {
@@ -194,7 +194,7 @@ void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
       memcpy(&ad, incomingData, len);
       sprintf(line, "%.1f;%u", ad.temperature, ad.humidity);
       Serial.println(line);
-      logger.add(ToString::SensorTypes[p->type], ToString::Devices[p->device], line);
+      logger.add(ToString::SensorTypes[p->type], ToString::Devices[p->device], line, false);
     }
     else if (p->type == SensorType::SimpleEvent)
     {

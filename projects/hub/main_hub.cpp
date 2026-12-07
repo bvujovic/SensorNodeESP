@@ -23,6 +23,8 @@ ulong msLastPirHigh = 0;
 #include <Logger.h>
 Logger logger;
 #include "IniParser.h"
+#include "LogReadLast.h"
+LogReadLast logReadLast;
 
 #if defined(BANOVO_BRDO)
 #include <CredWiFi_Vujovic.h>
@@ -95,7 +97,7 @@ void wifiConfig(bool isStaticIP)
   // WiFi.channel(1); // set channel to 1, so ESP-NOW and WiFi AP are on the same channel
 }
 
-#define ACTION_NODES_ON (false)
+#define ACTION_NODES_ON (true)
 #if ACTION_NODES_ON
 #include "ActionNodes.h"
 ActionNodes actionNodes(logger); // Create an instance of ActionNodes and pass the logger reference
@@ -245,10 +247,10 @@ void setup()
 
   wifiConfig(true);
   startWebServer();
-  Serial.print("IP Address: ");
-  Serial.println(WiFi.localIP());
-  Serial.print("Channel: ");
-  Serial.println(WiFi.channel());
+  // Serial.print("IP Address: ");
+  // Serial.println(WiFi.localIP());
+  // Serial.print("Channel: ");
+  // Serial.println(WiFi.channel());
 
   // ESP-NOW
   if (esp_now_init() != ESP_OK)
@@ -349,9 +351,9 @@ void loop()
       IniParser parser;
       if (parser.parseString(msg->commandText))
       {
-        Serial.println("\nAll pairs:");
-        for (const auto &pair : parser.getPairs())
-          Serial.printf("%s -> %s\n", pair.key, pair.value);
+        // Serial.println("\nAll pairs:");
+        // for (const auto &pair : parser.getPairs())
+        //   Serial.printf("%s -> %s\n", pair.key, pair.value);
 
         auto strBuzzOnMin = parser.get("buzzOnMinSet");
         // Serial.println(strBuzzOnMin == nullptr);
@@ -376,6 +378,47 @@ void loop()
             if (strNotifType[0] == 'W')
               notif->setWaMsg(notifVal, millis());
           }
+        }
+        //
+        auto waTest = parser.get("wa-test");
+        if (waTest != nullptr)
+        {
+          // auto whatsAppMsg = "++SCD41%0A00:30:05%0923.7;25;657";
+          // auto whatsAppMsg = "*+SCD41%0A00:30:05%09%0923.7;25;657%0A00:40:05++++23.9;25;712";
+          // whatsAppMsg = "%60%60%60++SCD41%0A00:30:05%09%0923.7;25;657%0A00:40:05%09%0923.9;25;712%0A%09SCD30%60%60%60";
+          // auto whatsAppMsg = "%60%60%60%0AItem%20%20%20%20Price%0A+Book%20%20%20%20$10%0A%20%2012+23%60%60%60...";
+
+          auto folder = logger.lastFolder();
+          if (folder != nullptr)
+          {
+            char filePath[30];
+            sprintf(filePath, "/%s", folder);
+            auto file = logger.lastFile(filePath);
+            if (file != nullptr)
+            {
+              sprintf(filePath, "%s/%s", filePath, file);
+              // logReadLast.readLastLines(filePath, 512);
+              // logReadLast.createMessage();
+              logReadLast.createMessage(filePath, true, 512);
+              Serial.println(logReadLast.getMessage());
+              //TODO add param to createMsg() max entries/lines per sensor
+
+              // auto res = NotifyWhatsApp::sendMessage(logReadLast.getMessage().c_str());
+              // if (res != CMB_OK)
+              //   logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
+            }
+          }
+
+          // auto whatsAppMsg = "++SCD41%0A23:40:14+23.7;25;709%0A23:50:15+23.7;26;742%0A%2A%2AEnsDht%0A23:40:10+22.9;32;0;825;371;3%0A23:50:10+22.9;32;0;823;363;3%0A%23%23SCD30%0A23:50:05+23.7;26;660%0A++HUB%0A";
+          // auto res = NotifyWhatsApp::sendMessage(whatsAppMsg);
+          // if (res != CMB_OK)
+          //   logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
+
+          // delay(25000);
+          // whatsAppMsg = "%60%60%60++SCD41%0A00:30:05%09%0923.7;25;657%0A00:40:05%09%0923.9;25;712%0A%09SCD30%60%60%60";
+          // res = NotifyWhatsApp::sendMessage(whatsAppMsg);
+          // if (res != CMB_OK)
+          //   logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
         }
       }
 

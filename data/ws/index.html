@@ -289,12 +289,19 @@
       chkDisplayChart.onchange();
     }
 
-    // go to next sensor (item) in cmbSensors
+    function MoveToNextSensor() {
+      cmbSensors.selectedIndex = (cmbSensors.selectedIndex + 1) % cmbSensors.options.length;
+    }
+
+    // Select next sensor (item) in cmbSensors
     function CmbNextSensor() {
-      const currentIndex = cmbSensors.selectedIndex;
-      const nextIndex = (currentIndex + 1) % cmbSensors.options.length;
-      cmbSensors.selectedIndex = nextIndex;
-      // CmbSensorsChange();
+      // const nextIndex = (cmbSensors.selectedIndex + 1) % cmbSensors.options.length;
+      // cmbSensors.selectedIndex = nextIndex;
+      MoveToNextSensor();
+      if (cmbSensors.value == NOTHING)
+        // cmbSensors.selectedIndex = (cmbSensors.selectedIndex + 1) % cmbSensors.options.length;
+        MoveToNextSensor();
+      CmbSensorsChange();
     }
 
     function CmbSensorsChange() {
