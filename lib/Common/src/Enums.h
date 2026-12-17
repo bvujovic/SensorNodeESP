@@ -11,6 +11,8 @@ enum SensorType
 {
   /// @brief Undefined sensor type, used for unknown devices
   UndefinedSensorType,
+  /// @brief Not a sensor, but an action node - device with actuator(s): vehicle, relay...
+  ActionNode,
   /// @brief Simple notfication without any additional data
   SimpleEvent,
   /// @brief Data from ENS160+AHT21 module: temp, hum, ECO2, AQI... (AirData struct)
@@ -45,7 +47,7 @@ enum Device
   ESP32C3ProMini1,
   ESP32C3ant1,
   ESP32C3Xiao,
-  ESP32C3Zero,
+  ESP32C3Zero1,
   DeviceCount
 };
 

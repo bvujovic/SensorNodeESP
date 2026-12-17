@@ -1,7 +1,13 @@
 #include "LogReadLast.h"
 #include "Enums.h"
 
-String LogReadLast::sensors[] = {"SCD41", "EnsDht", "SCD30", "HUB"};
+String LogReadLast::sensors[] = {
+#if defined(BANOVO_BRDO)
+    "SCD41", "EnsDht", "SCD30", "HUB"
+#elif defined(VRANIC)
+    "HUB"
+#endif
+};
 size_t LogReadLast::lenSensors = sizeof(sensors) / sizeof(sensors[0]);
 
 void LogReadLast::readLastLines(const char *fileName, size_t maxBytes)

@@ -20,12 +20,17 @@ private:
   // bool newCloudCommandAvailable = false;
   String lastAction = "";
   
+  static const ulong secReconnect[];
+  // static const auto lenReconnect = sizeof(secReconnect) / sizeof(secReconnect[0]);
+  size_t lenReconnect;
+  size_t idxReconnect = 0;
+
   static const int MAX_QUEUE_SIZE = 10;
   ActionMessage messages[MAX_QUEUE_SIZE]; // simple array-based queue (avoids heap fragmentation on ESP32)
   void queueMessage(uint32_t msgId, const uint8_t *mac, const char *cmd); //? , int duration/interval
 
   bool newMsgAvailableForHub = false;  // new message available for hub to process (via MQTT)
-  bool newMsgAvailableForNode = false; // new message available for node to fetch (via ESP-NOW)
+  bool newMsgAvailableForNode = false; // new message available for any node to fetch (via ESP-NOW)
 
   static const int MAX_NODES_SIZE = 5;
   static const ActionNode actionNodes[];
@@ -44,10 +49,13 @@ public:
   // Handle incoming MQTT commands sent from the Azure Cloud
   void mqttCallback(char *topic, byte *payload, unsigned int length);
 
-  ActionMessageToClient *getMessageForNode(uint8_t *mac);
+  ActionMessageToClient *getMessageForNode(const uint8_t *mac);
   bool isNewMsgAvailableForHub() { return newMsgAvailableForHub; }
   bool isNewMsgAvailableForNode() { return newMsgAvailableForNode; }
   void clearNewMsgAvailableForHub() { newMsgAvailableForHub = false; }
+  // clear newMsgAvailableForNode if there isn't any active messages for some action node (not the hub)
+  void clearNewMsgAvailableForNodesIN();
+
   static size_t getActionNodesCount();
   // find actionNode based on nodeId
   const ActionNode *getActionNodeById(uint32_t nodeId) const;

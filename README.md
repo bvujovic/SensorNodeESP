@@ -33,9 +33,11 @@ ESP32 device wakes on a pin event (e.g. wires are submerged, PIR signals HIGH...
   - [ ] Web App:
     - [ ] Improve interface (chart.js disappears, shrinks)
   - [ ] (WIP) MQTT messages to the hub. E.g. ESP32CAM: take a picture; indoor vehicle: start, move...
-    - [ ] Make ESP32-C3 client that sleeps and periodically checks if the hub has a message for it.
-    - [x] MQTT messages to the Hub (not for clients/nodes). E.g. turn on/off buzzer (TimeWatcher), PIR notifications; send log data...
-    - [ ] ESP32-C3 turn up ESP32CAM and forward message from the hub
+    - [ ] MQTT connection: refresh token
+    - [ ] Web application for sending MQTT messages
+    - [x] Make ESP32-C3 client that sleeps and periodically checks if the hub has a message for it.
+    - [ ] (OPT) ESP32-C3 turn up ESP32CAM and forward message from the hub
+    - [ ] What kind of electronics do I need for ESP32-C3 to turn on/off: 1. IP camera (1A@5V ili 0.6A@9V) 2. vehicle (motors)? Power source would be e.g. 2-3x 18650 LI-Ion batteries.
 - [ ] Clients:
   - [ ] ClientLogger
       - [ ] Use it in SCD30 and ENS&DHT projects

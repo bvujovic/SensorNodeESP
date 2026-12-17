@@ -51,6 +51,12 @@ char line[80]; // general purpose char array - formating data
 #include "SimpleEventHandler.h"
 SimpleEventHandler seh;
 #include "Enums.h"
+#define ACTION_NODES_ON (true)
+#if ACTION_NODES_ON
+#include "ActionNodes.h"
+ActionNodes actionNodes(logger); // Create an instance of ActionNodes and pass the logger reference
+#endif
+
 #include "my_esp_now.h"
 
 void getTime()
@@ -96,12 +102,6 @@ void wifiConfig(bool isStaticIP)
     WiFi.config(IPAddress(), IPAddress(), IPAddress(), IPAddress(), IPAddress());
   // WiFi.channel(1); // set channel to 1, so ESP-NOW and WiFi AP are on the same channel
 }
-
-#define ACTION_NODES_ON (true)
-#if ACTION_NODES_ON
-#include "ActionNodes.h"
-ActionNodes actionNodes(logger); // Create an instance of ActionNodes and pass the logger reference
-#endif
 
 void startWebServer()
 {
@@ -265,14 +265,8 @@ void setup()
   // else
   //   Serial.println("Failed to fetch ESP-NOW version");
   setPeers();
-  // esp_now_register_recv_cb(esp_now_recv_cb_t(OnDataRecv));
   esp_now_register_recv_cb(OnDataRecv);
   esp_now_register_send_cb(OnDataSent);
-
-  // // Azure IoT Hub
-  // azureSecureClient.setInsecure(); // Don't validate the TLS certificate chain (saves memory and avoids certificate expiration crashes)
-  // azureMqttClient.setServer(mqtt_server, mqtt_port);
-  // azureMqttClient.setCallback(azureCallback);
 
 #if ACTION_NODES_ON
   actionNodes.init();
@@ -356,7 +350,6 @@ void loop()
         //   Serial.printf("%s -> %s\n", pair.key, pair.value);
 
         auto strBuzzOnMin = parser.get("buzzOnMinSet");
-        // Serial.println(strBuzzOnMin == nullptr);
         if (strBuzzOnMin != nullptr)
         {
           auto buzzOnMin = atoi(strBuzzOnMin);
@@ -387,7 +380,6 @@ void loop()
           // auto whatsAppMsg = "*+SCD41%0A00:30:05%09%0923.7;25;657%0A00:40:05++++23.9;25;712";
           // whatsAppMsg = "%60%60%60++SCD41%0A00:30:05%09%0923.7;25;657%0A00:40:05%09%0923.9;25;712%0A%09SCD30%60%60%60";
           // auto whatsAppMsg = "%60%60%60%0AItem%20%20%20%20Price%0A+Book%20%20%20%20$10%0A%20%2012+23%60%60%60...";
-
           auto folder = logger.lastFolder();
           if (folder != nullptr)
           {
@@ -397,34 +389,15 @@ void loop()
             if (file != nullptr)
             {
               sprintf(filePath, "%s/%s", filePath, file);
-              // logReadLast.readLastLines(filePath, 512);
-              // logReadLast.createMessage();
-              logReadLast.createMessage(filePath, true, 512);
+              logReadLast.createMessage(filePath, true, 650);
               Serial.println(logReadLast.getMessage());
-              //TODO add param to createMsg() max entries/lines per sensor
-
-              // auto res = NotifyWhatsApp::sendMessage(logReadLast.getMessage().c_str());
-              // if (res != CMB_OK)
-              //   logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
+              auto res = NotifyWhatsApp::sendMessage(logReadLast.getMessage().c_str());
+              if (res != CMB_OK)
+                logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
             }
           }
-
-          // auto whatsAppMsg = "++SCD41%0A23:40:14+23.7;25;709%0A23:50:15+23.7;26;742%0A%2A%2AEnsDht%0A23:40:10+22.9;32;0;825;371;3%0A23:50:10+22.9;32;0;823;363;3%0A%23%23SCD30%0A23:50:05+23.7;26;660%0A++HUB%0A";
-          // auto res = NotifyWhatsApp::sendMessage(whatsAppMsg);
-          // if (res != CMB_OK)
-          //   logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
-
-          // delay(25000);
-          // whatsAppMsg = "%60%60%60++SCD41%0A00:30:05%09%0923.7;25;657%0A00:40:05%09%0923.9;25;712%0A%09SCD30%60%60%60";
-          // res = NotifyWhatsApp::sendMessage(whatsAppMsg);
-          // if (res != CMB_OK)
-          //   logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
         }
       }
-
-      // char *res;
-      // if ((res = actionNodes.parseIniLine(msg->commandText, "buzzOnMinSet")) != nullptr)
-      //   tw.setBuzzOnMin(atoi(res));
 
       // Serial.printf("[HUB] New message for hub: %s\n", msg->commandText);
       // logger.add("Azure", "HUB", (String("New action message for hub: ") + (msg->commandText)).c_str());

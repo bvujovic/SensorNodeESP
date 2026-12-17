@@ -96,7 +96,7 @@ AirData airData;
 #include "MacAddresses.h"
 #include <esp_now.h>
 #include <WiFi.h>
-uint8_t *mac = macSoftEsp32BanovoBrdoHub;
+auto mac = macEsp32BanovoBrdoHub;
 // uint8_t macFail[] = {0x78, 0x1C, 0x3C, 0xCA, 0xF3, 0x33}; // Non-existent MAC for testing
 esp_now_peer_info_t peerInfo;
 

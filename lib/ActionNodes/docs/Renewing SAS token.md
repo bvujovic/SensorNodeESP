@@ -1,8 +1,8 @@
 2026-11-24
 
 Azure Portal -> CLI
-az iot hub generate-sas-token --hub-name HomeSensorHubs --device-id HubNodeVranic --duration 604800 --hostname-type classic
 az iot hub generate-sas-token --hub-name HomeSensorHubs --device-id TestSensorHub --duration 604800 --hostname-type classic
+az iot hub generate-sas-token --hub-name HomeSensorHubs --device-id HubNodeVranic --duration 604800 --hostname-type classic
 604800 = 7 * 24 * 60 * 60 // 7 days
 
 # me

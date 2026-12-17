@@ -4,9 +4,11 @@
 // const int ActionNodes::x = 3;
 // const int ActionNodes::y[] = {2, 3, 4};
 
+const ulong ActionNodes::secReconnect[] = {0, 10, 20, 60, 300};
+
 const ActionNode ActionNodes::actionNodes[] = {
 #if defined(BANOVO_BRDO)
-    {1, macEsp32C3ProMini1, "ESP32C3ProMini"}
+    {1, macEsp32C3ZeroAnt, "macEsp32C3ZeroAnt"}
 #elif defined(VRANIC)
 #endif
 };
@@ -14,7 +16,7 @@ const ActionNode ActionNodes::actionNodes[] = {
 ActionNodes::ActionNodes(Logger &logger)
     : logger(logger)
 {
-  // azureMqttClient = new PubSubClient(azureSecureClient);
+  lenReconnect = sizeof(secReconnect) / sizeof(secReconnect[0]);
 }
 
 void ActionNodes::init()
@@ -30,6 +32,7 @@ void ActionNodes::init()
       {
         mqttCallback(topic, payload, length);
       });
+  connectToAzure();
 }
 
 void ActionNodes::loop()
@@ -38,10 +41,16 @@ void ActionNodes::loop()
   if (!azureMqttClient->connected())
   {
     static ulong lastReconnectAttempt = 0;
+    // static size_t idxReconnect = 0;
     ulong now = millis();
-    if (now - lastReconnectAttempt > 10000) //* make this interval longer after a few tries
+    // if (now - lastReconnectAttempt > 10000)
+    if (now - lastReconnectAttempt > secReconnect[idxReconnect] * 1000)
     {
+      // idxReconnect = (idxReconnect + 1) % lenReconnect;
+      // idxReconnect = (idxReconnect + 1 < lenReconnect) ? idxReconnect + 1 : idxReconnect;
+      idxReconnect = min(idxReconnect + 1, lenReconnect - 1);
       lastReconnectAttempt = now;
+      Serial.println(millis() / 1000);
       connectToAzure();
     }
   }
@@ -63,11 +72,13 @@ void ActionNodes::connectToAzure()
   if (azureMqttClient->connect(DEVICE_ID, MQTT_USER, SAS_TOKEN))
   {
     Serial.println("Connected to Azure!");
-    auto res = azureMqttClient->subscribe("devices/TestSensorHub/messages/devicebound/#");
-    Serial.printf("Subscribed to Azure topic: %s, result: %d\n", "devices/TestSensorHub/messages/devicebound/#", res);
+    // auto res = azureMqttClient->subscribe("devices/TestSensorHub/messages/devicebound/#");
+    auto res = azureMqttClient->subscribe(MQTT_SUBSCRIBE_TOPIC);
+    Serial.printf("Subscribed to Azure topic: %s, result: %d\n", MQTT_SUBSCRIBE_TOPIC, res);
+    idxReconnect = 0; // Reset the reconnect index on successful connection
   }
   else
-    Serial.printf("Failed connection, rc=%d. Try again in next loop.\n", azureMqttClient->state());
+    Serial.printf("Failed connection, rc=%d\n", azureMqttClient->state());
 }
 
 void ActionNodes::mqttCallback(char *topic, byte *payload, unsigned int length)
@@ -127,10 +138,9 @@ void ActionNodes::mqttCallback(char *topic, byte *payload, unsigned int length)
     if (actNode != nullptr)
       queueMessage(msgId, actNode->mac, command);
   }
-  // Serial.println("mqttCallback end 1");
 }
 
-ActionMessageToClient *ActionNodes::getMessageForNode(uint8_t *mac)
+ActionMessageToClient *ActionNodes::getMessageForNode(const uint8_t *mac)
 {
   // Serial.println("getMessageForNode");
   time_t now;
@@ -150,6 +160,7 @@ ActionMessageToClient *ActionNodes::getMessageForNode(uint8_t *mac)
     // }
 
     if (msg->isActive &&
+      // I need active message for the hub OR for particular node (identified by MAC address)
         (mac == nullptr && msg->targetMac[0] == 0 || memcmp(msg->targetMac, mac, 6) == 0))
     {
       msg->isActive = false;
@@ -165,6 +176,23 @@ ActionMessageToClient *ActionNodes::getMessageForNode(uint8_t *mac)
     }
   }
   return nullptr;
+}
+
+void ActionNodes::clearNewMsgAvailableForNodesIN()
+{
+  // Check if there are any active messages for nodes (not the hub)
+  bool hasActiveNodeMessages = false;
+  for (int i = 0; i < MAX_QUEUE_SIZE; i++)
+  {
+    ActionMessage *msg = messages + i;
+    if (msg->isActive && msg->targetMac[0] != 0) // targetMac[0] != 0 means it's for a node
+    {
+      hasActiveNodeMessages = true;
+      break;
+    }
+  }
+  if (!hasActiveNodeMessages)
+    newMsgAvailableForNode = false; // Clear the flag if no active messages for nodes
 }
 
 size_t ActionNodes::getActionNodesCount()

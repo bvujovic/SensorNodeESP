@@ -45,7 +45,9 @@ void setPeers()
   setPeer(peers + (cntPeers++), macEsp32C3Xiao, SensorType::SimpleEvent, Device::ESP32C3Xiao);
   setPeer(peers + (cntPeers++), macEsp32C3ant1, SensorType::TempHumSensor, Device::ESP32C3ant1);
 #endif
-  setPeer(peers + (cntPeers++), macEsp32C3Zero, SensorType::SCD41, Device::ESP32C3Zero);
+  setPeer(peers + (cntPeers++), macEsp32C3Zero1, SensorType::SCD41, Device::ESP32C3Zero1);
+
+  setPeer(peers + (cntPeers++), macEsp32C3ZeroAnt, SensorType::ActionNode, Device::UndefinedDevice);
   //* update of this list (setPeer calls) may require update of: peers' length, mac addresses, enum Device and ToString class
   addPeers();
 }
@@ -62,11 +64,6 @@ void addPeers()
     memcpy(peer->peer_addr, peers[i].peer_addr, 6);
     peer->encrypt = false;
     peer->channel = 1;
-    // #if defined(BANOVO_BRDO)
-    //     peer->channel = 1;
-    // #elif defined(VRANIC)
-    //     peer->channel = 4;
-    // #endif
     auto res = esp_now_add_peer(peer);
     if (res == ESP_OK)
       Serial.printf("\t%s\n", ToString::Devices[peers[i].device]);
@@ -133,6 +130,36 @@ void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
 
   if (burstDetected(mac))
     return;
+
+  if (actionNodes.isNewMsgAvailableForNode() && strncmp((const char *)incomingData, "AN_CHECK", len) == 0)
+  {
+    Serial.println("AN_CHECK 0");
+    auto msg = actionNodes.getMessageForNode(mac);
+    if (msg != nullptr)
+    {
+      Serial.println("AN_CHECK 1");
+      ActionMessageToClient outgoingData;
+      outgoingData.messageId = msg->messageId;
+      strncpy(outgoingData.commandText, msg->commandText, sizeof(outgoingData.commandText));
+      auto res = esp_now_send(mac, (uint8_t *)&outgoingData, sizeof(outgoingData));
+      // if (res == ESP_OK)
+        Serial.printf("[ESP-NOW] Queued command sent to node. res: 0x%X\n", res);
+      actionNodes.clearNewMsgAvailableForNodesIN();
+
+      // IniParser parser;
+      // if (parser.parseString(msg->commandText))
+      // {
+      //   Serial.println("All pairs (TEST:");
+      //   for (const auto &pair : parser.getPairs())
+      //     Serial.printf("%s -> %s\n", pair.key, pair.value);
+      //   auto strLed = parser.get("led");
+      //   if (strLed != nullptr)
+      //   {
+      //     auto ledOn = atoi(strLed);
+      //   }
+      // }
+    }
+  }
 
   auto p = findPeer(mac);
   if (p != NULL)
@@ -209,6 +236,6 @@ void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
     line[len] = '\0';
     // printf("Data received from UNKNOWN peer: %s\n", line);
     // printMAC(mac);
-    logger.add("Unknown Type", "Unknown Device", line);
+    logger.add("Unknown Type", "HUB", line);
   }
 }
