@@ -13,6 +13,116 @@ const ActionNode ActionNodes::actionNodes[] = {
 #endif
 };
 
+bool ActionNodes::ensureValidSasToken(bool forceRefresh)
+{
+  auto now = time(nullptr); // epoch seconds
+  // Serial.printf("epoch seconds: %lu\n", now);
+  // getTime();
+  auto expiredOrNearExpiry = (now < 1700000000) || (now >= (sasExpiryEpoch - REFRESH_MARGIN_SEC));
+  if (forceRefresh || currentSasToken.length() == 0 || expiredOrNearExpiry)
+  {
+    String newToken;
+    time_t newExpiry = 0;
+    if (!generateSasToken(TOKEN_TTL_SEC, newToken, newExpiry, now))
+    {
+      Serial.println("generateSasToken false");
+      return false;
+    }
+    currentSasToken = newToken;
+    // Serial.println(currentSasToken);
+    sasExpiryEpoch = newExpiry;
+
+    // Force MQTT reconnect so the new password (SAS token) takes effect
+    if (mqttClient->connected())
+      mqttClient->disconnect();
+    // Serial.printf("SAS token refreshed; valid until epoch %ld\n", static_cast<long>(sasExpiryEpoch));
+    // Serial.println(millis());
+  }
+  return true;
+}
+
+bool ActionNodes::generateSasToken(long ttlSeconds, String &outToken, time_t &outExpiry, time_t now)
+{ 
+  // 1. Decode Base64 device key into raw bytes
+  uint8_t decodedKey[128];
+  size_t decodedKeyLen = 0;
+  auto deviceKey = DEVICE_KEY_B64;
+  int ret = mbedtls_base64_decode(decodedKey, sizeof(decodedKey), &decodedKeyLen,
+                                  // reinterpret_cast<const unsigned char *>(DEVICE_KEY_B64), strlen(DEVICE_KEY_B64));
+                                  reinterpret_cast<const unsigned char *>(deviceKey), strlen(deviceKey));
+  if (ret != 0 || decodedKeyLen == 0)
+  {
+    Serial.printf("Base64 decode failed (err: %d)\n", ret);
+    return false;
+  }
+
+  // 2. Build sr and stringToSign: "<encoded_sr>\n<expiry>"
+  outExpiry = now + ttlSeconds;
+  String resourceUri = String(MQTT_HOST) + "/devices/" + DEVICE_ID;
+  String encodedSr = urlEncode(resourceUri);
+  String stringToSign = encodedSr + "\n" + String(static_cast<long>(outExpiry));
+
+  // 3. Compute HMAC-SHA256 signature
+  uint8_t hmacResult[32];
+  const mbedtls_md_info_t *mdInfo = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+  ret = mbedtls_md_hmac(
+      mdInfo,
+      decodedKey,
+      decodedKeyLen,
+      reinterpret_cast<const unsigned char *>(stringToSign.c_str()),
+      stringToSign.length(),
+      hmacResult);
+  // Zero out sensitive key buffer
+  memset(decodedKey, 0, sizeof(decodedKey));
+
+  if (ret != 0)
+  {
+    Serial.printf("HMAC-SHA256 failed (err: %d)\n", ret);
+    return false;
+  }
+
+  // 4. Base64-encode HMAC result, then URL-encode it
+  unsigned char sigB64[128];
+  size_t sigB64Len = 0;
+  ret = mbedtls_base64_encode(sigB64, sizeof(sigB64), &sigB64Len, hmacResult, sizeof(hmacResult));
+  if (ret != 0)
+  {
+    Serial.printf("Base64 encode of signature failed (err: %d)\n", ret);
+    return false;
+  }
+  sigB64[sigB64Len] = '\0';
+
+  String encodedSig = urlEncode(String(reinterpret_cast<char *>(sigB64)));
+
+  // 5. Assemble SAS token
+  outToken = "SharedAccessSignature sr=" + encodedSr +
+             "&sig=" + encodedSig +
+             "&se=" + String(static_cast<long>(outExpiry));
+  return true;
+}
+
+String ActionNodes::urlEncode(const String &input)
+{
+  String encoded = "";
+  encoded.reserve(input.length() * 2);
+  char buf[4];
+  for (size_t i = 0; i < input.length(); i++)
+  {
+    uint8_t c = static_cast<uint8_t>(input[i]);
+    bool isUnreserved = (c >= '0' && c <= '9') ||
+                        (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                        c == '-' || c == '_' || c == '.' || c == '~';
+    if (isUnreserved)
+      encoded += static_cast<char>(c);
+    else
+    {
+      snprintf(buf, sizeof(buf), "%%%02X", c);
+      encoded += buf;
+    }
+  }
+  return encoded;
+}
+
 ActionNodes::ActionNodes(Logger &logger)
     : logger(logger)
 {
@@ -23,62 +133,72 @@ void ActionNodes::init()
 {
   // Azure IoT Hub
   azureSecureClient.setInsecure(); // Don't validate the TLS certificate chain (saves memory and avoids certificate expiration crashes)
-  azureMqttClient = new PubSubClient(azureSecureClient);
-  azureMqttClient->setServer(MQTT_HOST, 8883);
+  mqttClient = new PubSubClient(azureSecureClient);
+  mqttClient->setServer(MQTT_HOST, 8883);
 
-  // azureMqttClient->setCallback(azureCallback);
-  azureMqttClient->setCallback(
+  // mqttClient->setCallback(azureCallback);
+  mqttClient->setCallback(
       [this](char *topic, byte *payload, unsigned int length)
       {
         mqttCallback(topic, payload, length);
       });
   connectToAzure();
+  ensureValidSasToken(true);
 }
 
 void ActionNodes::loop()
 {
-  // Serial.print(azureMqttClient->connected());
-  if (!azureMqttClient->connected())
+  // Serial.print(mqttClient->connected());
+  if (!mqttClient->connected())
   {
     static ulong lastReconnectAttempt = 0;
     // static size_t idxReconnect = 0;
-    ulong now = millis();
-    // if (now - lastReconnectAttempt > 10000)
-    if (now - lastReconnectAttempt > secReconnect[idxReconnect] * 1000)
+    auto ms = millis();
+    if (ms - lastReconnectAttempt > secReconnect[idxReconnect] * 1000)
     {
       // idxReconnect = (idxReconnect + 1) % lenReconnect;
       // idxReconnect = (idxReconnect + 1 < lenReconnect) ? idxReconnect + 1 : idxReconnect;
+      // idxReconnect = min(idxReconnect + 1, lenReconnect - 1);
+      // lastReconnectAttempt = now;
+      // Serial.println(millis() / 1000);
+      // connectToAzure();
+
       idxReconnect = min(idxReconnect + 1, lenReconnect - 1);
-      lastReconnectAttempt = now;
-      Serial.println(millis() / 1000);
+      Serial.printf("idxReconnect: %d, secReconnect: %lu\n", idxReconnect, secReconnect[idxReconnect]);
+      if (idxReconnect >= 2)
+        ensureValidSasToken(true);
+      lastReconnectAttempt = ms;
+      // Serial.println(millis() / 1000);
       connectToAzure();
     }
   }
   else
   {
-    azureMqttClient->loop();
+    ensureValidSasToken(false);
+    mqttClient->loop();
     // Serial.print('l');
   }
 }
 
 void ActionNodes::connectToAzure()
 {
-  if (azureMqttClient->connected())
+  if (mqttClient->connected())
     return;
 
   Serial.print("Attempting Azure IoT Hub connection... ");
-
   // Azure requires the ClientID, Username, and SAS Token Password
-  if (azureMqttClient->connect(DEVICE_ID, MQTT_USER, SAS_TOKEN))
+  // if (mqttClient->connect(DEVICE_ID, MQTT_USER, SAS_TOKEN))
+  if (mqttClient->connect(DEVICE_ID, MQTT_USER, currentSasToken.c_str()))
   {
-    Serial.println("Connected to Azure!");
-    // auto res = azureMqttClient->subscribe("devices/TestSensorHub/messages/devicebound/#");
-    auto res = azureMqttClient->subscribe(MQTT_SUBSCRIBE_TOPIC);
-    Serial.printf("Subscribed to Azure topic: %s, result: %d\n", MQTT_SUBSCRIBE_TOPIC, res);
+    // Serial.println("Connected to Azure!");
+    // auto res = mqttClient->subscribe("devices/TestSensorHub/messages/devicebound/#");
+    auto res = mqttClient->subscribe(MQTT_SUBSCRIBE_TOPIC);
+    // Serial.printf("Subscribed to Azure topic: %s, result: %d\n", MQTT_SUBSCRIBE_TOPIC, res);
+    Serial.printf("Connected to Azure. Subscribed to: %s, result: %s\n", MQTT_SUBSCRIBE_TOPIC, res ? "OK" : "Fail");
     idxReconnect = 0; // Reset the reconnect index on successful connection
   }
   else
-    Serial.printf("Failed connection, rc=%d\n", azureMqttClient->state());
+    Serial.printf("Failed connection, rc=%d\n", mqttClient->state());
 }
 
 void ActionNodes::mqttCallback(char *topic, byte *payload, unsigned int length)
@@ -160,7 +280,7 @@ ActionMessageToClient *ActionNodes::getMessageForNode(const uint8_t *mac)
     // }
 
     if (msg->isActive &&
-      // I need active message for the hub OR for particular node (identified by MAC address)
+        // I need active message for the hub OR for particular node (identified by MAC address)
         (mac == nullptr && msg->targetMac[0] == 0 || memcmp(msg->targetMac, mac, 6) == 0))
     {
       msg->isActive = false;
@@ -184,7 +304,7 @@ void ActionNodes::clearNewMsgAvailableForNodesIN()
   bool hasActiveNodeMessages = false;
   for (int i = 0; i < MAX_QUEUE_SIZE; i++)
   {
-    ActionMessage *msg = messages + i;
+    auto msg = messages + i;
     if (msg->isActive && msg->targetMac[0] != 0) // targetMac[0] != 0 means it's for a node
     {
       hasActiveNodeMessages = true;

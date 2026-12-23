@@ -59,11 +59,11 @@ ActionNodes actionNodes(logger); // Create an instance of ActionNodes and pass t
 
 #include "my_esp_now.h"
 
-void getTime()
-{
-  time(&now);             // read the current time
-  localtime_r(&now, &ti); // update the structure tm with the current time
-}
+// void getTime()
+// {
+//   time(&now);             // read the current time
+//   localtime_r(&now, &ti); // update the structure tm with the current time
+// }
 
 ulong msLastTimeSync = 0;
 // callback function to show when NTP was synchronized
@@ -177,7 +177,6 @@ void startWebServer()
         auto usedHeap = heapSize - ESP.getFreeHeap();
         int percHeap = (100.0 * usedHeap / heapSize) + 0.5;
         auto storageTotal = LittleFS.totalBytes();
-        // auto percStorage = 100 * LittleFS.usedBytes() / storageTotal;
         auto usedStorage = LittleFS.usedBytes();
         int percStorage = (100.0 * usedStorage / storageTotal) + 0.5;
         auto s = String("Current time: ") + line \
@@ -311,10 +310,10 @@ void loop()
 #if defined(VRANIC)
       if (peer->device == Device::ESP32C3Xiao)
       {
-        auto notif = GetNotif(MovementDetected);
+        auto notif = Notification::getNotifById(MovementDetected);
         if (notif != nullptr)
         {
-          if (notif->wa_msg)
+          if (notif->getWaMsg())
           {
             auto res = NotifyWhatsApp::sendMessage(seh.getMessageText());
             // auto res = NotifyWhatsApp::sendMessage("Movement+detected+in+the+room!+%F0%9F%94%B4");// Not tested
@@ -322,7 +321,7 @@ void loop()
             if (res != CMB_OK)
               logger.add(CMB_LOG_TYPE, "HUB", NotifyWhatsApp::errorMessage(res));
           }
-          if (notif->buzz)
+          if (notif->getBuzz())
             buzzer.blinkCritical();
         }
       }

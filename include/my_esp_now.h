@@ -47,7 +47,7 @@ void setPeers()
 #endif
   setPeer(peers + (cntPeers++), macEsp32C3Zero1, SensorType::SCD41, Device::ESP32C3Zero1);
 
-  setPeer(peers + (cntPeers++), macEsp32C3ZeroAnt, SensorType::ActionNode, Device::UndefinedDevice);
+  setPeer(peers + (cntPeers++), macEsp32C3ZeroAnt, SensorType::ActionNodeDevice, Device::UndefinedDevice);
   //* update of this list (setPeer calls) may require update of: peers' length, mac addresses, enum Device and ToString class
   addPeers();
 }
@@ -191,8 +191,6 @@ void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
       memcpy(&ad, incomingData, len);
       sprintf(line, "%.1f;%u;%u;%u;%u;%u", ad.temperature, ad.humidity, ad.status, ad.ECO2, ad.TVOC, ad.AQI);
       Serial.println(line);
-      // if (GetNotif(ECO2_1000)->buzz && ad.ECO2 >= 1000)
-      //   buzzer.blinkWarning();
       notif = Notification::getNotifById(ECO2_1000);
       if (notif != nullptr && notif->getBuzz() && ad.ECO2 >= 1000)
         buzzer.blinkWarning();

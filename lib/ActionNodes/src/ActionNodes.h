@@ -1,6 +1,6 @@
 #pragma once
 
-//* (bug) Connection to Azure drops after 1.5-2 seconds (works well at BanovoBrdo, but not at Vranic)
+//* NOT TESTED AT Vranic
 
 #include <WiFiClientSecure.h>
 #include <PubSubClient.h> // lib_deps = knolleary/PubSubClient @ ^2.8
@@ -9,24 +9,26 @@
 #include "Logger.h"
 #include "Enums.h"
 #include "ActionNodesStructs.h"
+#include "mbedtls/md.h"
+#include "mbedtls/base64.h"
 
 class ActionNodes
 {
 private:
   WiFiClientSecure azureSecureClient;
-  PubSubClient *azureMqttClient;
+  PubSubClient *mqttClient;
 
   // Flags and variables set by callback for loop() to act on
   // bool newCloudCommandAvailable = false;
   String lastAction = "";
-  
+
   static const ulong secReconnect[];
   // static const auto lenReconnect = sizeof(secReconnect) / sizeof(secReconnect[0]);
   size_t lenReconnect;
   size_t idxReconnect = 0;
 
   static const int MAX_QUEUE_SIZE = 10;
-  ActionMessage messages[MAX_QUEUE_SIZE]; // simple array-based queue (avoids heap fragmentation on ESP32)
+  ActionMessage messages[MAX_QUEUE_SIZE];                                 // simple array-based queue (avoids heap fragmentation on ESP32)
   void queueMessage(uint32_t msgId, const uint8_t *mac, const char *cmd); //? , int duration/interval
 
   bool newMsgAvailableForHub = false;  // new message available for hub to process (via MQTT)
@@ -35,6 +37,16 @@ private:
   static const int MAX_NODES_SIZE = 5;
   static const ActionNode actionNodes[];
   static const ulong HUB_ID = 0;
+
+  String currentSasToken = "";
+  time_t sasExpiryEpoch = 0;
+  static const ulong TOKEN_TTL_SEC = 64 * 60;      // time to live for SAS token (64 minutes)
+  static const ulong REFRESH_MARGIN_SEC = 2 * 60; // refresh SAS token 2 minutes before expiry
+
+  bool ensureValidSasToken(bool forceRefresh = false);
+  bool generateSasToken(long ttlSeconds, String &outToken, time_t &outExpiry, time_t now);
+  // URL-encode characters that break SAS query strings ('+', '/', '=', ':', etc.)
+  String urlEncode(const String &input);
 
   Logger &logger;
 
