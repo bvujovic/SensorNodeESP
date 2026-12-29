@@ -26,18 +26,19 @@ ESP32 device wakes on a pin event (e.g. wires are submerged, PIR signals HIGH...
 ![ESP32, Li-Ion 18650 battery, water detection wires](projects/_clients/esp32-wake-on-pin/docs/esp32-wake-on-pin_device.jpg)
 
 ## TODO
-- [ ] Move code that deals with current time (main_hub.cpp) to a new class
+- [x] Move code that deals with current time (main_hub.cpp) to a new class
 - [ ] (OPT) Add string comment/info data field to the AirData structure. Test parsing air data w/ and w/o that additional field.
 - [ ] Hub:
-  - [ ] (OPT) PIR on Hub: add PIR sensor directly to the Hub so that another esp32-wake-on-pin client isn't necessary for movement detection. Hub will also log and send a message to the user (WhatsApp).
-  - [ ] Make 2nd version of Hub project - Hub /wo internet for places without internet access or with unknown net credentials. Communication with clients is done via ESP-NOW or radio (HC-12, LoRa, http...). Maybe it could have its own wireless network for web app access?
   - [ ] Web App:
     - [ ] Improve interface (chart.js disappears, shrinks)
-  - [ ] (WIP) MQTT messages to the hub. E.g. ESP32CAM: take a picture; indoor vehicle: start, move...
-    - [x] MQTT connection: refresh token
-    - [x] Web application for sending MQTT messages
+  - [ ] MQTT messages to the hub. E.g. ESP32CAM: take a picture; indoor vehicle: start, move...
+    - [ ] (OPT) Move code that refreshes SAS token from ActionNodes class to a new class
+    - [ ] (OPT) Add Web application for sending MQTT messages to this repo
     - [ ] (OPT) ESP32-C3 turn up ESP32CAM and forward message from the hub
     - [ ] What kind of electronics do I need for ESP32-C3 to turn on/off: 1. IP camera (1A@5V ili 0.6A@9V) 2. vehicle (motors)? Power source would be e.g. 2-3x 18650 LI-Ion batteries.
+    - [ ] Stop/start(resume) accepting and executing C2D (MQTT) messages
+      - [ ] (WIP) The hub sends WA message when it receives x C2D messages in e.g. a minute. Every minute check the msg counter and reset it to 0.
+    - [x] Log connection errors that occur when new tokens are used
 - [ ] Clients:
   - [ ] ClientLogger
       - [ ] Use it in SCD30 and ENS&DHT projects

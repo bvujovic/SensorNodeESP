@@ -3,6 +3,9 @@
 #define BANOVO_BRDO
 // #define VRANIC
 
+#define SECOND (1000UL)      // 1 second in milliseconds
+#define MINUTE (60 * SECOND) // 1 minute in milliseconds
+
 // TODO Pogledati https://stackoverflow.com/questions/11714325/how-to-get-enum-item-name-from-its-value
 
 /// @brief Type of sensor. What kind of data is sent/received: weather, room temp/CO2..., PIR/water detection...
@@ -48,6 +51,7 @@ enum Device
   ESP32C3ant1,
   ESP32C3Xiao,
   ESP32C3Zero1,
+  ESP32C3ZeroAnt,
   DeviceCount
 };
 

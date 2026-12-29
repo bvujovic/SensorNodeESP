@@ -9,10 +9,10 @@ private:
   // @brief Buffer to hold formatted time strings or file paths.
   char strBuffer[25];
   // @brief Structure to hold time information for log entries.
-  struct tm ti;
+  // struct tm ti;
 
 public:
-  void setTimeInfo(const struct tm &ti) { this->ti = ti; }
+  // void setTimeInfo(const struct tm &ti) { this->ti = ti; }
 
   // @brief Read the content of a file and return it as a String.
   String read(const String &fileName);

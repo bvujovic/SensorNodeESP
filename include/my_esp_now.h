@@ -7,7 +7,7 @@
 #include "ToString.h"
 
 peer_info peers[6]; // ESP-NOW peers
-int cntPeers;       // peers count
+int cntPeers;       // peers actual count
 
 // peer_info *peerRespMillis = NULL; // send millis to this peer
 #define CMD_MILLIS ("millis")
@@ -47,7 +47,8 @@ void setPeers()
 #endif
   setPeer(peers + (cntPeers++), macEsp32C3Zero1, SensorType::SCD41, Device::ESP32C3Zero1);
 
-  setPeer(peers + (cntPeers++), macEsp32C3ZeroAnt, SensorType::ActionNodeDevice, Device::UndefinedDevice);
+  setPeer(peers + (cntPeers++), macEsp32C3ZeroAnt, SensorType::ActionNodeDevice, Device::ESP32C3ZeroAnt);
+
   //* update of this list (setPeer calls) may require update of: peers' length, mac addresses, enum Device and ToString class
   addPeers();
 }
@@ -143,7 +144,7 @@ void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
       strncpy(outgoingData.commandText, msg->commandText, sizeof(outgoingData.commandText));
       auto res = esp_now_send(mac, (uint8_t *)&outgoingData, sizeof(outgoingData));
       // if (res == ESP_OK)
-        Serial.printf("[ESP-NOW] Queued command sent to node. res: 0x%X\n", res);
+      Serial.printf("[ESP-NOW] Queued command sent to node. res: 0x%X\n", res);
       actionNodes.clearNewMsgAvailableForNodesIN();
 
       // IniParser parser;
@@ -169,8 +170,10 @@ void OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len)
     // response to ESP-NOW command/request: time, millis
     if (len == lenCmdTime && strncmp((const char *)incomingData, CMD_TIME, lenCmdTime) == 0)
     {
-      getLocalTime(&ti);
-      strftime(line, sizeof(line), "%H:%M:%S", &ti);
+      // getLocalTime(&ti);
+      CurrentTime::update();
+      // strftime(line, sizeof(line), "%H:%M:%S", &ti);
+      strftime(line, sizeof(line), "%H:%M:%S", &CurrentTime::getTimeInfo());
       auto res = esp_now_send(mac, (uint8_t *)line, strlen(line));
       // Serial.printf("Sent time: %s, result: 0x%X\n", line, res);
       return;

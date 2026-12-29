@@ -4,9 +4,10 @@
 //* Current consumption: ~150mA
 
 #include <Arduino.h>
-#include "Enums.h"                      // Define location here (BANOVO_BRDO, VRANIC)
-constexpr ulong SECOND = 1000UL;        // 1 second in milliseconds
-constexpr ulong MINUTE = 60UL * SECOND; // 1 minute in milliseconds
+#include "Enums.h" // Define location here (BANOVO_BRDO, VRANIC)
+#include "CurrentTime.h"
+// constexpr ulong SECOND = 1000UL;        // 1 second in milliseconds
+// constexpr ulong MINUTE = 60UL * SECOND; // 1 minute in milliseconds
 
 #if defined(BANOVO_BRDO)
 const byte pinBuzzer = 18;
@@ -38,14 +39,14 @@ AsyncWebServer server(80);
 #include "MyBlinky.h"
 MyBlinky buzzer(pinBuzzer);
 
-#define MY_NTP_SERVER "rs.pool.ntp.org"
-// https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv
-// Europe/Belgrade -> CET-1CEST,M3.5.0,M10.5.0/3
-#define MY_TZ "CET-1CEST,M3.5.0/02,M10.5.0/03"
-#include "time.h"
-#include "esp_sntp.h"
-time_t now; // this are the seconds since Epoch (1970) - UTC
-struct tm ti;
+// #define MY_NTP_SERVER "rs.pool.ntp.org"
+// // https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv
+// // Europe/Belgrade -> CET-1CEST,M3.5.0,M10.5.0/3
+// #define MY_TZ "CET-1CEST,M3.5.0/02,M10.5.0/03"
+// #include "time.h"
+// #include "esp_sntp.h"
+// time_t now; // this are the seconds since Epoch (1970) - UTC
+// struct tm ti;
 char line[80]; // general purpose char array - formating data
 #include "NotifyWhatsApp.h"
 #include "SimpleEventHandler.h"
@@ -65,17 +66,19 @@ ActionNodes actionNodes(logger); // Create an instance of ActionNodes and pass t
 //   localtime_r(&now, &ti); // update the structure tm with the current time
 // }
 
-ulong msLastTimeSync = 0;
+// ulong msLastTimeSync = 0;
 // callback function to show when NTP was synchronized
-void cbSyncTime(struct timeval *tv)
-{
-  Serial.printf("NTP time synched! %lu \n", msLastTimeSync = millis());
-  // msLastTimeSync = millis();
-  // Serial.println(msLastTimeSync);
-}
+// void cbSyncTime(struct timeval *tv)
+// {
+//   Serial.printf("NTP time synched! %lu \n", msLastTimeSync = millis());
+//   // msLastTimeSync = millis();
+//   // Serial.println(msLastTimeSync);
+// }
 
 #include "TimeWatcher.h"
-TimeWatcher tw(ti);
+// TimeWatcher tw(ti);
+// TimeWatcher tw(CurrentTime::getTimeInfo());
+TimeWatcher tw;
 
 const byte lastIpNumber = 80; // last byte of IP address for static IP assignment
 void wifiConfig(bool isStaticIP)
@@ -171,8 +174,10 @@ void startWebServer()
 
   server.on("/statusInfo", HTTP_GET, [](AsyncWebServerRequest *req)
             {
-        getLocalTime(&ti);
-        strftime(line, sizeof(line), "%Y-%m-%d %H:%M:%S\n", &ti);
+        // getLocalTime(&ti);
+        CurrentTime::update();
+        // strftime(line, sizeof(line), "%Y-%m-%d %H:%M:%S\n", &ti);
+        strftime(line, sizeof(line), "%Y-%m-%d %H:%M:%S\n", &CurrentTime::getTimeInfo());
         auto heapSize = ESP.getHeapSize();
         auto usedHeap = heapSize - ESP.getFreeHeap();
         int percHeap = (100.0 * usedHeap / heapSize) + 0.5;
@@ -204,7 +209,8 @@ void setup()
   Serial.begin(115200);
   Serial.println("\n*** SensorNodeESP: HUB ***");
   LittleFS.begin();
-  logger.setTimeInfo(ti);
+  // logger.setTimeInfo(ti);
+  // logger.setTimeInfo(CurrentTime::getTimeInfo());
   tw.setBlinky(buzzer.getBlinky());
 
   // WiFi
@@ -232,15 +238,22 @@ void setup()
   // Serial.println(WiFi.channel());
 
   // sntp_set_sync_interval(3 * 60 * SECOND); // TEST!!
-  sntp_set_sync_interval(12 * 60 * 60 * SECOND); // sync every 12 hours
-  sntp_set_time_sync_notification_cb(cbSyncTime);
-  configTime(0, 0, MY_NTP_SERVER); // 0, 0 because we will use TZ in the next line
-  setenv("TZ", MY_TZ, 1);          // Set environment variable with your time zone
-  tzset();
+  // sntp_set_sync_interval(12 * 60 * 60 * SECOND); // sync every 12 hours
+  // sntp_set_time_sync_notification_cb(cbSyncTime);
+  // configTime(0, 0, "MY_NTP_SERVER"); // 0, 0 because we will use TZ in the next line
+  // setenv("TZ", MY_TZ, 1);          // Set environment variable with your time zone
+  // tzset();
+  CurrentTime::init();
   Serial.print("Waiting for NTP time sync: ");
-  while (msLastTimeSync == 0)
+  // while (msLastTimeSync == 0)
+  // for (size_t i = 0; i < 50; i++)
+  while (!CurrentTime::getIsTimeSynched())
     delay(200);
-  Serial.println("Time synchronized!");
+  // Serial.println("Time synchronized!");
+  // #if ACTION_NODES_ON
+  //   actionNodes.init();
+  //   actionNodes.connectToAzure();
+  // #endif
   logger.add("Info", "HUB", "HUB started");
   // Serial.println(msLastTimeSync);
 
@@ -269,6 +282,7 @@ void setup()
 
 #if ACTION_NODES_ON
   actionNodes.init();
+  actionNodes.connectToAzure();
 #endif
 }
 
@@ -276,6 +290,10 @@ String message;
 
 void loop()
 {
+  // getLocalTime(&ti); // update the structure tm with the current time
+  // CurrentTime::update();
+  tw.buzzIN();
+
   // ESP-NOW: handle Simple Event messages
   if (seh.isNewMessageReceived())
   {
@@ -330,9 +348,6 @@ void loop()
     }
     seh.clearEventData();
   }
-
-  getLocalTime(&ti);
-  tw.buzzIN();
 
 #if ACTION_NODES_ON
   actionNodes.loop();

@@ -14,6 +14,7 @@ const char *ToString::SensorTypes[] = {
 
 const char *ToString::SensorTypesComment[] = {
     "/",
+    "/",
     "Logged event without additional data",
     "Air quality: temp (C), hum (%), status, eqCO2 (ppm), TVOC, AQI",
     "Temperature and humidity: temp (C), hum (%)",
@@ -35,4 +36,5 @@ const char *ToString::Devices[] = {
     "Vranic.ESP32C3ant1",     // "ESP32C3 Super Mini (black w/ DIY antenna)",
     "Vranic.ESP32C3Xiao",     // "ESP32-C3 XIAO",
     "Main.Desk.ESP32C3Zero1", // "ESP32-C3 Zero",
+    "Test.ESP32C3ZeroAnt",    // ESP32-C3 Zero w/ DIY antenna
 };

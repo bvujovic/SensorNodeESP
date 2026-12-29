@@ -43,7 +43,6 @@ private:
   static const ulong TOKEN_TTL_SEC = 64 * 60;      // time to live for SAS token (64 minutes)
   static const ulong REFRESH_MARGIN_SEC = 2 * 60; // refresh SAS token 2 minutes before expiry
 
-  bool ensureValidSasToken(bool forceRefresh = false);
   bool generateSasToken(long ttlSeconds, String &outToken, time_t &outExpiry, time_t now);
   // URL-encode characters that break SAS query strings ('+', '/', '=', ':', etc.)
   String urlEncode(const String &input);
@@ -73,4 +72,6 @@ public:
   const ActionNode *getActionNodeById(uint32_t nodeId) const;
 
   char *parseIniLine(char *line, const char *prop);
+  
+  bool ensureValidSasToken(bool forceRefresh = false);
 };

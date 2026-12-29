@@ -1,10 +1,14 @@
 #include "Logger.h"
+#include "CurrentTime.h"
 
 bool Logger::add(const char *type, const char *device, const char *message, bool timeWSec)
 {
-  if (!getLocalTime(&ti))
+  // if (!getLocalTime(&ti))
+  if (!CurrentTime::update())
     return false;
   // folder name: createIN
+  // strftime(strBuffer, sizeof(strBuffer), "/%Y_%m", &ti);
+  auto ti = CurrentTime::getTimeInfo();
   strftime(strBuffer, sizeof(strBuffer), "/%Y_%m", &ti);
   if (!LittleFS.exists(strBuffer))
     LittleFS.mkdir(strBuffer);

@@ -42,7 +42,7 @@ bool ActionNodes::ensureValidSasToken(bool forceRefresh)
 }
 
 bool ActionNodes::generateSasToken(long ttlSeconds, String &outToken, time_t &outExpiry, time_t now)
-{ 
+{
   // 1. Decode Base64 device key into raw bytes
   uint8_t decodedKey[128];
   size_t decodedKeyLen = 0;
@@ -142,7 +142,7 @@ void ActionNodes::init()
       {
         mqttCallback(topic, payload, length);
       });
-  connectToAzure();
+  // connectToAzure();
   ensureValidSasToken(true);
 }
 
@@ -187,7 +187,7 @@ void ActionNodes::connectToAzure()
 
   Serial.print("Attempting Azure IoT Hub connection... ");
   // Azure requires the ClientID, Username, and SAS Token Password
-  // if (mqttClient->connect(DEVICE_ID, MQTT_USER, SAS_TOKEN))
+  // Serial.printf("connectToAzure, token: %s\n", currentSasToken.c_str());
   if (mqttClient->connect(DEVICE_ID, MQTT_USER, currentSasToken.c_str()))
   {
     // Serial.println("Connected to Azure!");
@@ -198,7 +198,10 @@ void ActionNodes::connectToAzure()
     idxReconnect = 0; // Reset the reconnect index on successful connection
   }
   else
+  {
     Serial.printf("Failed connection, rc=%d\n", mqttClient->state());
+    logger.add("Azure", "HUB", "Failed connection to Azure IoT Hub");
+  }
 }
 
 void ActionNodes::mqttCallback(char *topic, byte *payload, unsigned int length)
