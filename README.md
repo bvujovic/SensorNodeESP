@@ -26,19 +26,17 @@ ESP32 device wakes on a pin event (e.g. wires are submerged, PIR signals HIGH...
 ![ESP32, Li-Ion 18650 battery, water detection wires](projects/_clients/esp32-wake-on-pin/docs/esp32-wake-on-pin_device.jpg)
 
 ## TODO
-- [x] Move code that deals with current time (main_hub.cpp) to a new class
 - [ ] (OPT) Add string comment/info data field to the AirData structure. Test parsing air data w/ and w/o that additional field.
 - [ ] Hub:
   - [ ] Web App:
     - [ ] Improve interface (chart.js disappears, shrinks)
+  - [ ] Add Hub location to every WA message -> NotifyWhatsApp::sendMessage()
   - [ ] MQTT messages to the hub. E.g. ESP32CAM: take a picture; indoor vehicle: start, move...
-    - [ ] (OPT) Move code that refreshes SAS token from ActionNodes class to a new class
-    - [ ] (OPT) Add Web application for sending MQTT messages to this repo
-    - [ ] (OPT) ESP32-C3 turn up ESP32CAM and forward message from the hub
+    - [x] (OPT) Move code that refreshes SAS token from ActionNodes class to a new class
+    - [x] Add Web application for sending MQTT messages to a new private repo
     - [ ] What kind of electronics do I need for ESP32-C3 to turn on/off: 1. IP camera (1A@5V ili 0.6A@9V) 2. vehicle (motors)? Power source would be e.g. 2-3x 18650 LI-Ion batteries.
-    - [ ] Stop/start(resume) accepting and executing C2D (MQTT) messages
-      - [ ] (WIP) The hub sends WA message when it receives x C2D messages in e.g. a minute. Every minute check the msg counter and reset it to 0.
-    - [x] Log connection errors that occur when new tokens are used
+    - [x] Stop/start(resume) accepting and executing C2D (MQTT) messages
+      - [x] The hub sends WA message when it receives x C2D messages in e.g. a minute. Every minute check the msg counter and reset it to 0.
 - [ ] Clients:
   - [ ] ClientLogger
       - [ ] Use it in SCD30 and ENS&DHT projects

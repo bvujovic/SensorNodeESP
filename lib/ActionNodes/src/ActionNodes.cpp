@@ -4,7 +4,8 @@
 // const int ActionNodes::x = 3;
 // const int ActionNodes::y[] = {2, 3, 4};
 
-const ulong ActionNodes::secReconnect[] = {0, 10, 20, 60, 300};
+// const ulong ActionNodes::secReconnect[] = {0, 10, 20, 60, 300};
+const ulong ActionNodes::secReconnect[] = {0, 5, 10, 20, 60, 300};
 
 const ActionNode ActionNodes::actionNodes[] = {
 #if defined(BANOVO_BRDO)
@@ -13,115 +14,115 @@ const ActionNode ActionNodes::actionNodes[] = {
 #endif
 };
 
-bool ActionNodes::ensureValidSasToken(bool forceRefresh)
-{
-  auto now = time(nullptr); // epoch seconds
-  // Serial.printf("epoch seconds: %lu\n", now);
-  // getTime();
-  auto expiredOrNearExpiry = (now < 1700000000) || (now >= (sasExpiryEpoch - REFRESH_MARGIN_SEC));
-  if (forceRefresh || currentSasToken.length() == 0 || expiredOrNearExpiry)
-  {
-    String newToken;
-    time_t newExpiry = 0;
-    if (!generateSasToken(TOKEN_TTL_SEC, newToken, newExpiry, now))
-    {
-      Serial.println("generateSasToken false");
-      return false;
-    }
-    currentSasToken = newToken;
-    // Serial.println(currentSasToken);
-    sasExpiryEpoch = newExpiry;
+// bool ActionNodes::ensureValidSasToken(bool forceRefresh)
+// {
+//   auto now = time(nullptr); // epoch seconds
+//   // Serial.printf("epoch seconds: %lu\n", now);
+//   // getTime();
+//   auto expiredOrNearExpiry = (now < 1700000000) || (now >= (sasExpiryEpoch - REFRESH_MARGIN_SEC));
+//   if (forceRefresh || currentSasToken.length() == 0 || expiredOrNearExpiry)
+//   {
+//     String newToken;
+//     time_t newExpiry = 0;
+//     if (!generateSasToken(TOKEN_TTL_SEC, newToken, newExpiry, now))
+//     {
+//       Serial.println("generateSasToken false");
+//       return false;
+//     }
+//     currentSasToken = newToken;
+//     // Serial.println(currentSasToken);
+//     sasExpiryEpoch = newExpiry;
 
-    // Force MQTT reconnect so the new password (SAS token) takes effect
-    if (mqttClient->connected())
-      mqttClient->disconnect();
-    // Serial.printf("SAS token refreshed; valid until epoch %ld\n", static_cast<long>(sasExpiryEpoch));
-    // Serial.println(millis());
-  }
-  return true;
-}
+//     // Force MQTT reconnect so the new password (SAS token) takes effect
+//     if (mqttClient->connected())
+//       mqttClient->disconnect();
+//     // Serial.printf("SAS token refreshed; valid until epoch %ld\n", static_cast<long>(sasExpiryEpoch));
+//     // Serial.println(millis());
+//   }
+//   return true;
+// }
 
-bool ActionNodes::generateSasToken(long ttlSeconds, String &outToken, time_t &outExpiry, time_t now)
-{
-  // 1. Decode Base64 device key into raw bytes
-  uint8_t decodedKey[128];
-  size_t decodedKeyLen = 0;
-  auto deviceKey = DEVICE_KEY_B64;
-  int ret = mbedtls_base64_decode(decodedKey, sizeof(decodedKey), &decodedKeyLen,
-                                  // reinterpret_cast<const unsigned char *>(DEVICE_KEY_B64), strlen(DEVICE_KEY_B64));
-                                  reinterpret_cast<const unsigned char *>(deviceKey), strlen(deviceKey));
-  if (ret != 0 || decodedKeyLen == 0)
-  {
-    Serial.printf("Base64 decode failed (err: %d)\n", ret);
-    return false;
-  }
+// bool ActionNodes::generateSasToken(long ttlSeconds, String &outToken, time_t &outExpiry, time_t now)
+// {
+//   // 1. Decode Base64 device key into raw bytes
+//   uint8_t decodedKey[128];
+//   size_t decodedKeyLen = 0;
+//   auto deviceKey = DEVICE_KEY_B64;
+//   int ret = mbedtls_base64_decode(decodedKey, sizeof(decodedKey), &decodedKeyLen,
+//                                   // reinterpret_cast<const unsigned char *>(DEVICE_KEY_B64), strlen(DEVICE_KEY_B64));
+//                                   reinterpret_cast<const unsigned char *>(deviceKey), strlen(deviceKey));
+//   if (ret != 0 || decodedKeyLen == 0)
+//   {
+//     Serial.printf("Base64 decode failed (err: %d)\n", ret);
+//     return false;
+//   }
 
-  // 2. Build sr and stringToSign: "<encoded_sr>\n<expiry>"
-  outExpiry = now + ttlSeconds;
-  String resourceUri = String(MQTT_HOST) + "/devices/" + DEVICE_ID;
-  String encodedSr = urlEncode(resourceUri);
-  String stringToSign = encodedSr + "\n" + String(static_cast<long>(outExpiry));
+//   // 2. Build sr and stringToSign: "<encoded_sr>\n<expiry>"
+//   outExpiry = now + ttlSeconds;
+//   String resourceUri = String(MQTT_HOST) + "/devices/" + DEVICE_ID;
+//   String encodedSr = urlEncode(resourceUri);
+//   String stringToSign = encodedSr + "\n" + String(static_cast<long>(outExpiry));
 
-  // 3. Compute HMAC-SHA256 signature
-  uint8_t hmacResult[32];
-  const mbedtls_md_info_t *mdInfo = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
-  ret = mbedtls_md_hmac(
-      mdInfo,
-      decodedKey,
-      decodedKeyLen,
-      reinterpret_cast<const unsigned char *>(stringToSign.c_str()),
-      stringToSign.length(),
-      hmacResult);
-  // Zero out sensitive key buffer
-  memset(decodedKey, 0, sizeof(decodedKey));
+//   // 3. Compute HMAC-SHA256 signature
+//   uint8_t hmacResult[32];
+//   const mbedtls_md_info_t *mdInfo = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+//   ret = mbedtls_md_hmac(
+//       mdInfo,
+//       decodedKey,
+//       decodedKeyLen,
+//       reinterpret_cast<const unsigned char *>(stringToSign.c_str()),
+//       stringToSign.length(),
+//       hmacResult);
+//   // Zero out sensitive key buffer
+//   memset(decodedKey, 0, sizeof(decodedKey));
 
-  if (ret != 0)
-  {
-    Serial.printf("HMAC-SHA256 failed (err: %d)\n", ret);
-    return false;
-  }
+//   if (ret != 0)
+//   {
+//     Serial.printf("HMAC-SHA256 failed (err: %d)\n", ret);
+//     return false;
+//   }
 
-  // 4. Base64-encode HMAC result, then URL-encode it
-  unsigned char sigB64[128];
-  size_t sigB64Len = 0;
-  ret = mbedtls_base64_encode(sigB64, sizeof(sigB64), &sigB64Len, hmacResult, sizeof(hmacResult));
-  if (ret != 0)
-  {
-    Serial.printf("Base64 encode of signature failed (err: %d)\n", ret);
-    return false;
-  }
-  sigB64[sigB64Len] = '\0';
+//   // 4. Base64-encode HMAC result, then URL-encode it
+//   unsigned char sigB64[128];
+//   size_t sigB64Len = 0;
+//   ret = mbedtls_base64_encode(sigB64, sizeof(sigB64), &sigB64Len, hmacResult, sizeof(hmacResult));
+//   if (ret != 0)
+//   {
+//     Serial.printf("Base64 encode of signature failed (err: %d)\n", ret);
+//     return false;
+//   }
+//   sigB64[sigB64Len] = '\0';
 
-  String encodedSig = urlEncode(String(reinterpret_cast<char *>(sigB64)));
+//   String encodedSig = urlEncode(String(reinterpret_cast<char *>(sigB64)));
 
-  // 5. Assemble SAS token
-  outToken = "SharedAccessSignature sr=" + encodedSr +
-             "&sig=" + encodedSig +
-             "&se=" + String(static_cast<long>(outExpiry));
-  return true;
-}
+//   // 5. Assemble SAS token
+//   outToken = "SharedAccessSignature sr=" + encodedSr +
+//              "&sig=" + encodedSig +
+//              "&se=" + String(static_cast<long>(outExpiry));
+//   return true;
+// }
 
-String ActionNodes::urlEncode(const String &input)
-{
-  String encoded = "";
-  encoded.reserve(input.length() * 2);
-  char buf[4];
-  for (size_t i = 0; i < input.length(); i++)
-  {
-    uint8_t c = static_cast<uint8_t>(input[i]);
-    bool isUnreserved = (c >= '0' && c <= '9') ||
-                        (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
-                        c == '-' || c == '_' || c == '.' || c == '~';
-    if (isUnreserved)
-      encoded += static_cast<char>(c);
-    else
-    {
-      snprintf(buf, sizeof(buf), "%%%02X", c);
-      encoded += buf;
-    }
-  }
-  return encoded;
-}
+// String ActionNodes::urlEncode(const String &input)
+// {
+//   String encoded = "";
+//   encoded.reserve(input.length() * 2);
+//   char buf[4];
+//   for (size_t i = 0; i < input.length(); i++)
+//   {
+//     uint8_t c = static_cast<uint8_t>(input[i]);
+//     bool isUnreserved = (c >= '0' && c <= '9') ||
+//                         (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+//                         c == '-' || c == '_' || c == '.' || c == '~';
+//     if (isUnreserved)
+//       encoded += static_cast<char>(c);
+//     else
+//     {
+//       snprintf(buf, sizeof(buf), "%%%02X", c);
+//       encoded += buf;
+//     }
+//   }
+//   return encoded;
+// }
 
 ActionNodes::ActionNodes(Logger &logger)
     : logger(logger)
@@ -172,8 +173,13 @@ void ActionNodes::loop()
       connectToAzure();
     }
   }
-  else
+  else // mqttClient is connected
   {
+    if (isDisconnected)
+    {
+      // Serial.printf("[MQTT] Connected at %lu\n", millis() / 1000);
+      isDisconnected = false;
+    }
     ensureValidSasToken(false);
     mqttClient->loop();
     // Serial.print('l');
@@ -188,7 +194,7 @@ void ActionNodes::connectToAzure()
   Serial.print("Attempting Azure IoT Hub connection... ");
   // Azure requires the ClientID, Username, and SAS Token Password
   // Serial.printf("connectToAzure, token: %s\n", currentSasToken.c_str());
-  if (mqttClient->connect(DEVICE_ID, MQTT_USER, currentSasToken.c_str()))
+  if (mqttClient->connect(DEVICE_ID, MQTT_USER, sasTokenGenerator.getCurrentSasToken().c_str()))
   {
     // Serial.println("Connected to Azure!");
     // auto res = mqttClient->subscribe("devices/TestSensorHub/messages/devicebound/#");
@@ -197,22 +203,46 @@ void ActionNodes::connectToAzure()
     Serial.printf("Connected to Azure. Subscribed to: %s, result: %s\n", MQTT_SUBSCRIBE_TOPIC, res ? "OK" : "Fail");
     idxReconnect = 0; // Reset the reconnect index on successful connection
   }
-  else
-  {
-    Serial.printf("Failed connection, rc=%d\n", mqttClient->state());
-    logger.add("Azure", "HUB", "Failed connection to Azure IoT Hub");
-  }
+  else if (idxReconnect >= 2)
+    // Serial.printf("Failed connection, rc=%d\n", mqttClient->state());
+    logger.add("Azure", "HUB", (String("Failed connection to Azure IoT Hub, idx: ") + String(idxReconnect)).c_str());
 }
 
 void ActionNodes::mqttCallback(char *topic, byte *payload, unsigned int length)
 {
-  // 1. Null-terminate raw byte array safely
+  // Serial.printf("\n[C2D] Message arrived on topic: %s\n", topic);
   char buffer[length + 1];
   memcpy(buffer, payload, length);
   buffer[length] = '\0';
-
-  // Serial.printf("\n[C2D] Message arrived on topic: %s\n", topic);
   Serial.printf("[C2D] Payload: %s\n", buffer);
+
+  // handling 'recv=x' messages -> should Hub accept MQTT messages
+  auto ptrRecv = strstr(buffer, "recv=");
+  if (ptrRecv != nullptr && (ptrRecv[5] == '0' || ptrRecv[5] == '1'))
+  {
+    Serial.println("[C2D] Received 'recv=0' or 'recv=1' message from Azure.");
+    acceptMessages = ptrRecv[5] == '1';
+    // Serial.println(acceptMessages);
+    return;
+  }
+  if (!acceptMessages)
+    return;
+
+  // Check for message burst limit
+  if (millis() / ITV_BURST == lastChunk && (msLastWaNotification == 0 || millis() > msLastWaNotification + ITV_WA_NOTIFICATION))
+  {
+    if (++cntBurst > MAX_MSGS_IN_CHUNK)
+    {
+      Serial.printf("[C2D] Message burst limit reached (%d messages in %lu seconds).\n", cntBurst, ITV_BURST / 1000);
+      NotifyWhatsApp::sendMessage("Azure+IoT+Hub+MQTT+Message+burst+detected.");
+      msLastWaNotification = millis();
+    }
+  }
+  else
+  {
+    lastChunk = millis() / ITV_BURST;
+    cntBurst = 0;
+  }
 
   // Parse JSON payload
   JsonDocument doc;
@@ -374,12 +404,25 @@ void ActionNodes::queueMessage(uint32_t msgId, const uint8_t *mac, const char *c
   logger.add("Azure", "HUB", "Error: Action messages queue is full!");
 }
 
-char *ActionNodes::parseIniLine(char *line, const char *prop)
+// char *ActionNodes::parseIniLine(char *line, const char *prop)
+// {
+//   // e.g. x=5
+//   auto n = strlen(prop);
+//   Serial.println(n);
+//   if (strncmp(prop, line, n) == 0) //
+//     return (line[n] == '=') ? line + n + 1 : nullptr;
+//   return nullptr;
+// }
+
+void ActionNodes::ensureValidSasToken(bool forceRefresh)
 {
-  // e.g. x=5
-  auto n = strlen(prop);
-  Serial.println(n);
-  if (strncmp(prop, line, n) == 0) //
-    return (line[n] == '=') ? line + n + 1 : nullptr;
-  return nullptr;
+  if (sasTokenGenerator.ensureValidSasToken(forceRefresh))
+  {
+    if (mqttClient->connected())
+    {
+      mqttClient->disconnect();
+      isDisconnected = true;
+      // Serial.printf("[MQTT] Disconnected at %lu\n", millis() / 1000);
+    }
+  }
 }

@@ -3,8 +3,10 @@
 #define BANOVO_BRDO
 // #define VRANIC
 
-#define SECOND (1000UL)      // 1 second in milliseconds
-#define MINUTE (60 * SECOND) // 1 minute in milliseconds
+// 1 second in milliseconds
+#define SECOND (1000UL)
+// 1 minute in milliseconds
+#define MINUTE (60 * SECOND)
 
 // TODO Pogledati https://stackoverflow.com/questions/11714325/how-to-get-enum-item-name-from-its-value
 

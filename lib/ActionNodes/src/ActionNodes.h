@@ -11,6 +11,8 @@
 #include "ActionNodesStructs.h"
 #include "mbedtls/md.h"
 #include "mbedtls/base64.h"
+#include "SasTokenGenerator.h"
+#include "NotifyWhatsApp.h"
 
 class ActionNodes
 {
@@ -19,11 +21,9 @@ private:
   PubSubClient *mqttClient;
 
   // Flags and variables set by callback for loop() to act on
-  // bool newCloudCommandAvailable = false;
   String lastAction = "";
 
   static const ulong secReconnect[];
-  // static const auto lenReconnect = sizeof(secReconnect) / sizeof(secReconnect[0]);
   size_t lenReconnect;
   size_t idxReconnect = 0;
 
@@ -38,16 +38,26 @@ private:
   static const ActionNode actionNodes[];
   static const ulong HUB_ID = 0;
 
-  String currentSasToken = "";
-  time_t sasExpiryEpoch = 0;
-  static const ulong TOKEN_TTL_SEC = 64 * 60;      // time to live for SAS token (64 minutes)
-  static const ulong REFRESH_MARGIN_SEC = 2 * 60; // refresh SAS token 2 minutes before expiry
+  static const ulong MAX_MSGS_IN_CHUNK = 3;            // maximum number of messages allowed in a given interval (ITV_BURST)
+  static const ulong ITV_BURST = 60 * SECOND;          // (in msec) interval/chunk of time in which to limit the number of received messages
+  ulong lastChunk = 0;                                 // number/index of the last chunk (millis() / ITV_BURST)
+  int cntBurst = 0;                                    // number of messages in a given interval (ITV_BURST)
+  ulong msLastWaNotification = 0;                      // last time a WhatsApp notification was sent (to avoid spamming)
+  static const ulong ITV_WA_NOTIFICATION = 2 * MINUTE; // minimum interval between WhatsApp notifications (in msec)
+  bool acceptMessages = true;                          // should Hub accept MQTT messages
 
-  bool generateSasToken(long ttlSeconds, String &outToken, time_t &outExpiry, time_t now);
-  // URL-encode characters that break SAS query strings ('+', '/', '=', ':', etc.)
-  String urlEncode(const String &input);
+  // String currentSasToken = "";
+  // time_t sasExpiryEpoch = 0;
+  // static const ulong TOKEN_TTL_SEC = 64 * 60;      // time to live for SAS token (64 minutes)
+  // static const ulong REFRESH_MARGIN_SEC = 2 * 60; // refresh SAS token 2 minutes before expiry
 
+  // bool generateSasToken(long ttlSeconds, String &outToken, time_t &outExpiry, time_t now);
+  // // URL-encode characters that break SAS query strings ('+', '/', '=', ':', etc.)
+  // String urlEncode(const String &input);
+  SasTokenGenerator sasTokenGenerator;
   Logger &logger;
+
+  bool isDisconnected = true; // is mqttClient disconnected in ensureValidSasToken() (new token)
 
 public:
   ActionNodes(Logger &logger);
@@ -71,7 +81,8 @@ public:
   // find actionNode based on nodeId
   const ActionNode *getActionNodeById(uint32_t nodeId) const;
 
-  char *parseIniLine(char *line, const char *prop);
-  
-  bool ensureValidSasToken(bool forceRefresh = false);
+  // char *parseIniLine(char *line, const char *prop);
+
+  // bool ensureValidSasToken(bool forceRefresh = false);
+  void ensureValidSasToken(bool forceRefresh);
 };

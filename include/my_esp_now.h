@@ -104,8 +104,8 @@ void OnDataSent(const uint8_t *mac_addr, esp_now_send_status_t status)
 bool burstDetected(const uint8_t *mac)
 {
   static uint8_t lastMAC[MAC_LEN];
-  static unsigned long lastTime = 0;
-  unsigned long now = millis();
+  static ulong lastTime = 0;
+  ulong now = millis();
   static bool discardMsg = false;
   static int cntBursts = 1;
   if (equalMACs(mac, lastMAC) && (now - lastTime) < 1000)
